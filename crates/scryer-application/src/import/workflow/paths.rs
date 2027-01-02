@@ -675,7 +675,19 @@ fn sanitized_title_folder_component(raw: &str) -> String {
 /// `dir` is usually a directory, but download clients may report a completed
 /// file path directly. Classify the source before walking it so a regular file
 /// never reaches `read_dir` (Windows reports that mistake as OS error 267).
+///
+/// Only files of the download are read: when its folder holds other downloads'
+/// files too, those are neither probed nor returned.
 pub(crate) fn discover_video_files(
+    source: impl Into<ImportSource>,
+    filter_samples: bool,
+) -> AppResult<Vec<ImportVideoFile>> {
+    let source = source.into();
+    source.read_each(|dir| discover_video_files_under(&source, dir, filter_samples))
+}
+
+fn discover_video_files_under(
+    source: &ImportSource,
     dir: &Path,
     filter_samples: bool,
 ) -> AppResult<Vec<ImportVideoFile>> {
@@ -742,6 +754,7 @@ pub(crate) fn discover_video_files(
     Ok(walked
         .into_iter()
         .flat_map(|entry| entry.files.into_iter())
+        .filter(|path| source.owns(path))
         .filter_map(|path| discovered(path, filter_samples))
         .collect())
 }
@@ -781,8 +794,11 @@ fn followed_len_or_zero(path: &Path) -> u64 {
 }
 
 /// [`discover_video_files`] for callers that read only the paths.
-pub(crate) fn find_video_files(dir: &Path, filter_samples: bool) -> AppResult<Vec<PathBuf>> {
-    Ok(discover_video_files(dir, filter_samples)?
+pub(crate) fn find_video_files(
+    source: impl Into<ImportSource>,
+    filter_samples: bool,
+) -> AppResult<Vec<PathBuf>> {
+    Ok(discover_video_files(source, filter_samples)?
         .into_iter()
         .map(|file| file.physical)
         .collect())
@@ -790,7 +806,12 @@ pub(crate) fn find_video_files(dir: &Path, filter_samples: bool) -> AppResult<Ve
 
 /// Every regular file of a completed download source, which may be a single
 /// file. Read only to classify a download that produced no video.
-pub(crate) fn find_download_files(dir: &Path) -> AppResult<Vec<PathBuf>> {
+pub(crate) fn find_download_files(source: impl Into<ImportSource>) -> AppResult<Vec<PathBuf>> {
+    let source = source.into();
+    source.read_each(|dir| find_download_files_under(&source, dir))
+}
+
+fn find_download_files_under(source: &ImportSource, dir: &Path) -> AppResult<Vec<PathBuf>> {
     match import_source_kind(dir).map_err(|fault| source_not_inspected(dir, &fault))? {
         EntryKind::File => return Ok(vec![dir.to_path_buf()]),
         EntryKind::Directory => {}
@@ -807,6 +828,7 @@ pub(crate) fn find_download_files(dir: &Path) -> AppResult<Vec<PathBuf>> {
             walked
                 .into_iter()
                 .flat_map(|entry| entry.files.into_iter())
+                .filter(|path| source.owns(path))
                 .collect()
         })
         .map_err(|failure| source_not_listed(dir, failure))
@@ -820,12 +842,13 @@ pub(crate) fn find_download_files(dir: &Path) -> AppResult<Vec<PathBuf>> {
 /// When archives were extracted, the archive volumes they replaced are not
 /// counted: what they held is in `extracted_dir`.
 pub(crate) fn unwanted_executable_in_download(
-    dest_dir: &Path,
+    source: impl Into<ImportSource>,
     extracted_dir: Option<&Path>,
 ) -> Option<PathBuf> {
+    let source = source.into();
     let files = (|| {
         let Some(extracted_dir) = extracted_dir else {
-            return find_download_files(dest_dir);
+            return find_download_files(&source);
         };
         // The workspace root holds only host bookkeeping dotfiles; what the
         // archives held lives in its output directories.
@@ -840,7 +863,7 @@ pub(crate) fn unwanted_executable_in_download(
             })
             .collect();
         let replaced = crate::archive_extractor::replaced_archive_sources(extracted_dir)?;
-        files.extend(find_download_files(dest_dir)?.into_iter().filter(|path| {
+        files.extend(find_download_files(&source)?.into_iter().filter(|path| {
             !path.starts_with(extracted_dir)
                 && Disk::process()
                     .canonicalize_blocking(path)
@@ -885,10 +908,10 @@ pub(crate) fn completed_download_release_claims(completed: &CompletedDownload) -
     {
         return vec![release_name.to_string()];
     }
-    let dest_dir = Path::new(&completed.dest_dir);
-    let mut video_files = find_video_files(dest_dir, true).unwrap_or_default();
+    let source = ImportSource::of(completed);
+    let mut video_files = find_video_files(&source, true).unwrap_or_default();
     if video_files.is_empty() {
-        video_files = find_video_files(dest_dir, false).unwrap_or_default();
+        video_files = find_video_files(&source, false).unwrap_or_default();
     }
     video_files.sort_by_cached_key(|file| std::cmp::Reverse(followed_len_or_zero(file)));
     let mut claims = Vec::new();

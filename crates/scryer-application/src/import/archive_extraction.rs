@@ -32,6 +32,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
 use crate::archive_extractor::{self, ArchiveExtractionDestination, DownloadWorkspacePresence};
+use crate::import::source::ImportSource;
 use crate::{AppError, AppResult, AppUseCase, ArchiveExtractorPluginProvider, ClientJobLocator};
 
 crate::reason_codes! {
@@ -1077,15 +1078,16 @@ fn in_progress_error() -> AppError {
 }
 
 /// The completed extraction an import pass reads, without extracting. `None`
-/// when the download has none yet, or when the archive sets in `dir` are not
+/// when the download has none yet, or when the archive sets in `source` are not
 /// the ones it was made from; [`extract_download_archives`] then replaces it.
 /// A download whose extraction is running waits for it. A settled download
 /// handed to a pass is live again.
 pub(crate) async fn completed_download_extraction(
     app: &AppUseCase,
     key: &DownloadExtractionKey,
-    dir: &Path,
+    source: impl Into<ImportSource>,
 ) -> AppResult<Option<PathBuf>> {
+    let source = source.into();
     if app
         .runtime
         .imports
@@ -1112,7 +1114,7 @@ pub(crate) async fn completed_download_extraction(
     {
         return Ok(None);
     }
-    let current = archive_extractor::download_archive_digest(dir).await?;
+    let current = archive_extractor::download_archive_digest(&source).await?;
     if current.is_none() || current != record.archive_digest {
         return Ok(None);
     }
@@ -1137,13 +1139,14 @@ pub(crate) async fn completed_download_extraction(
 pub(crate) async fn extract_download_archives(
     app: &AppUseCase,
     key: &DownloadExtractionKey,
-    dir: &Path,
+    source: impl Into<ImportSource>,
     is_sample: fn(&Path) -> bool,
     destination: ArchiveExtractionDestination,
     passwords: &crate::import::archive_passwords::ArchivePasswordCandidates,
     archive_provider: Option<Arc<dyn ArchiveExtractorPluginProvider>>,
     own_reader: Option<&WorkspaceReader>,
 ) -> AppResult<Option<PathBuf>> {
+    let source = source.into();
     let Some(_claim) = app.runtime.imports.archive_extractions_in_flight.claim(key) else {
         return Err(in_progress_error());
     };
@@ -1165,7 +1168,7 @@ pub(crate) async fn extract_download_archives(
                 if archive_extractor::download_workspace_presence(&recorded, &owner_id).await
                     == DownloadWorkspacePresence::Owned
                 {
-                    let current = archive_extractor::download_archive_digest(dir).await?;
+                    let current = archive_extractor::download_archive_digest(&source).await?;
                     if current.is_some() && current == record.archive_digest {
                         unsettle(app, record).await?;
                         return Ok(Some(recorded));
@@ -1244,7 +1247,7 @@ pub(crate) async fn extract_download_archives(
     }
 
     let Some(plan) =
-        archive_extractor::plan_download_extraction(dir, is_sample, archive_provider.as_ref())
+        archive_extractor::plan_download_extraction(&source, is_sample, archive_provider.as_ref())
             .await?
     else {
         return Ok(None);
@@ -2452,6 +2455,7 @@ mod tests {
         let completed = crate::CompletedDownload {
             output_share: None,
             dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+            content: scryer_domain::DownloadContent::Own,
             client_job_protocol: None,
             client_type: "nzbget".to_string(),
             client_id: String::new(),

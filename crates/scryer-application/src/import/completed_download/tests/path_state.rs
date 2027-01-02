@@ -520,3 +520,48 @@ mod on_a_share {
         assert!(!tracked.source_fault().expect("a fault").needs_operator());
     }
 }
+
+#[test]
+fn a_folder_other_downloads_share_blocks_the_import_with_its_cause() {
+    let folder = tempfile::tempdir().expect("category folder");
+    std::fs::write(folder.path().join("neighbour.mkv"), b"synthetic").expect("neighbour");
+    let mut td = build_tracked_download("title-1", "series", "Synthetic.Show.S01E01-GRP");
+    let mut completed = build_completed_download(
+        "Synthetic.Show.S01E01-GRP",
+        folder.path().to_string_lossy().as_ref(),
+        Some("series"),
+    );
+    completed.content = scryer_domain::DownloadContent::Shared;
+
+    assert_eq!(
+        evaluate_completed_download_path(&mut td, &completed, Utc::now()),
+        CompletedDownloadPathState::Refused(scryer_domain::ImportSourceFault::FolderShared)
+    );
+    assert_eq!(td.state, TrackedDownloadState::ImportBlocked);
+}
+
+#[test]
+fn a_download_whose_files_are_not_named_yet_is_tried_again() {
+    let folder = tempfile::tempdir().expect("category folder");
+    let mut td = build_tracked_download("title-1", "series", "Synthetic.Show.S01E01-GRP");
+    let mut completed = build_completed_download(
+        "Synthetic.Show.S01E01-GRP",
+        folder.path().to_string_lossy().as_ref(),
+        Some("series"),
+    );
+    completed.content = scryer_domain::DownloadContent::Unsettled;
+    let now = Utc::now();
+
+    assert_eq!(
+        evaluate_completed_download_path(&mut td, &completed, now),
+        CompletedDownloadPathState::Retry
+    );
+    completed.content = scryer_domain::DownloadContent::Files {
+        paths: vec!["one.mkv".to_string()],
+    };
+    assert_eq!(
+        evaluate_completed_download_path(&mut td, &completed, now),
+        CompletedDownloadPathState::Ready
+    );
+    assert!(td.status_messages.is_empty());
+}

@@ -3889,6 +3889,7 @@ async fn download_queue_poller_retries_imported_cleanup_from_facet_routing_until
         .push(scryer_domain::CompletedDownload {
             output_share: None,
             dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+            content: scryer_domain::DownloadContent::Own,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "nzbget".into(),
@@ -24485,6 +24486,7 @@ fn import_blocked_tracked_download(
         completed_source: Some(scryer_domain::CompletedDownload {
             output_share: None,
             dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+            content: scryer_domain::DownloadContent::Own,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "nzbget".to_string(),

@@ -328,6 +328,10 @@ const pl: LocaleDictionary = {
     "Serwer odrzucił logowanie do udziału sieciowego.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Serwer nie ma udziału sieciowego o tej nazwie.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Ukończone pobieranie znajduje się w folderze, z którego mogą korzystać też inne pobierania, a klient pobierania nie potrafi wskazać, które pliki do niego należą.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Klient pobierania jeszcze nie podał, które pliki należą do tego pobierania.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Nie udało się odczytać ukończonego pobierania.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

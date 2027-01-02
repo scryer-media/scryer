@@ -329,6 +329,10 @@ const el: LocaleDictionary = {
     "Ο διακομιστής απέρριψε τη σύνδεση χρήστη στον κοινόχρηστο φάκελο δικτύου.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Ο διακομιστής δεν έχει κοινόχρηστο φάκελο δικτύου με αυτό το όνομα.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Η ολοκληρωμένη λήψη βρίσκεται σε φάκελο που μπορεί να μοιράζονται και άλλες λήψεις, και το πρόγραμμα λήψης δεν μπορεί να πει ποια αρχεία της ανήκουν.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Το πρόγραμμα λήψης δεν έχει αναφέρει ακόμη ποια αρχεία ανήκουν σε αυτή τη λήψη.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Δεν ήταν δυνατή η ανάγνωση της ολοκληρωμένης λήψης.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

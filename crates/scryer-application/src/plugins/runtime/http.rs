@@ -15,7 +15,23 @@ enum PluginRedirectPolicy {
 #[derive(Debug)]
 struct FetchedPluginBytes {
     bytes: Vec<u8>,
+    /// The URL that was asked for.
+    requested_url: String,
+    /// The URL that answered, after any redirects.
     actual_url: String,
+}
+
+impl FetchedPluginBytes {
+    /// The URL whose name tells how the payload is encoded. A file host may
+    /// answer from a storage address that no longer carries the file's name,
+    /// so the name asked for comes first.
+    fn encoding_url(&self) -> &str {
+        if artifact_encoding_from_url(&self.requested_url).is_some() {
+            &self.requested_url
+        } else {
+            &self.actual_url
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -126,6 +142,7 @@ async fn fetch_plugin_bytes_with_redirect_policy(
         let bytes = read_plugin_body_bounded(response, max_bytes, label).await?;
         return Ok(FetchedPluginBytes {
             bytes,
+            requested_url: url.to_string(),
             actual_url: target.url().to_string(),
         });
     }

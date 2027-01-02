@@ -225,13 +225,13 @@ impl AppUseCase {
         .await?;
         reporter.verifying().await;
         verify_signed_blob(
-            fetched_blob.raw.clone(),
+            fetched_blob.blob.bytes.clone(),
             fetched_blob.signature_bundle,
             signer,
         )
         .await?;
-        let compressed_artifact = fetched_blob.raw;
-        let artifact_url = fetched_blob.actual_url;
+        let compressed_artifact = fetched_blob.blob.bytes;
+        let artifact_url = fetched_blob.blob.actual_url;
         verify_digest_set(
             "compressed plugin artifact",
             &resolved.artifact.digests,

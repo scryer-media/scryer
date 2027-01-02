@@ -7743,6 +7743,10 @@ const ru: LocaleDictionary = {
     "Сервер отклонил вход в сетевую папку.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "На сервере нет сетевой папки с таким именем.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Завершённая загрузка находится в папке, которую могут использовать и другие загрузки, а клиент загрузки не может указать, какие файлы относятся к ней.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Клиент загрузки ещё не сообщил, какие файлы относятся к этой загрузке.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Не удалось прочитать завершённую загрузку.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

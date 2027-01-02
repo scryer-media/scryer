@@ -3458,6 +3458,10 @@ const zh_CN: LocaleDictionary = {
     "服务器拒绝了网络共享的登录。",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "服务器上没有该名称的网络共享。",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "已完成的下载位于可能与其他下载共用的文件夹中，下载客户端无法指明哪些文件属于它。",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "下载客户端尚未报告哪些文件属于此下载。",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "无法读取已完成的下载。",
   "error.reason.LIST_SOURCE_RATE_LIMITED": "列表提供方要求减少请求次数。",

@@ -19,6 +19,10 @@ export const IMPORT_SOURCE_FAULT_KEYS = {
     "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED",
   IMPORT_SOURCE_SHARE_NOT_FOUND:
     "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND",
+  IMPORT_SOURCE_FOLDER_SHARED:
+    "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED",
+  IMPORT_SOURCE_FILES_NOT_REPORTED:
+    "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED",
   IMPORT_SOURCE_UNREADABLE:
     "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE",
 } satisfies Record<ImportSourceFault, string>;

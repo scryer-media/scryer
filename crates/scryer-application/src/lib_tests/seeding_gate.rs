@@ -435,6 +435,7 @@ async fn host_payload_fixture(
         .push(scryer_domain::CompletedDownload {
             output_share: None,
             dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+            content: scryer_domain::DownloadContent::Own,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: tracked.client_type.clone(),
@@ -2933,6 +2934,7 @@ async fn verified_manual_import_without_a_binding_still_removes_the_client_job()
     let completed = scryer_domain::CompletedDownload {
         output_share: None,
         dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+        content: scryer_domain::DownloadContent::Own,
         // A Weaver NZB row states its protocol.
         client_job_protocol: Some(scryer_domain::ClientJobProtocol::Usenet),
         subtitle_paths: Vec::new(),
@@ -4532,6 +4534,7 @@ fn completed_for(client_id: &str, client_type: &str, item_id: &str) -> Completed
     CompletedDownload {
         output_share: None,
         dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+        content: scryer_domain::DownloadContent::Own,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: client_type.to_string(),
@@ -5574,6 +5577,7 @@ async fn rtorrent_cleanup_retries_entry_removal_after_deleting_the_mapped_payloa
         .push(scryer_domain::CompletedDownload {
             output_share: None,
             dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+            content: scryer_domain::DownloadContent::Own,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "rtorrent".to_string(),
@@ -5681,6 +5685,7 @@ async fn rtorrent_cleanup_refuses_to_delete_an_output_root() {
         .push(scryer_domain::CompletedDownload {
             output_share: None,
             dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+            content: scryer_domain::DownloadContent::Own,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "rtorrent".to_string(),
@@ -5751,6 +5756,7 @@ async fn rtorrent_cleanup_refuses_a_symlinked_payload_ancestor() {
         .push(scryer_domain::CompletedDownload {
             output_share: None,
             dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+            content: scryer_domain::DownloadContent::Own,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "rtorrent".to_string(),
@@ -5822,6 +5828,7 @@ async fn rtorrent_cleanup_allows_an_output_root_below_a_symlinked_ancestor() {
         .push(scryer_domain::CompletedDownload {
             output_share: None,
             dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+            content: scryer_domain::DownloadContent::Own,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "rtorrent".to_string(),
@@ -5897,6 +5904,7 @@ async fn rtorrent_cleanup_deletes_a_direct_completed_file() {
         .push(scryer_domain::CompletedDownload {
             output_share: None,
             dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+            content: scryer_domain::DownloadContent::Own,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "rtorrent".to_string(),
@@ -9894,6 +9902,7 @@ async fn a_kept_disc_download_without_a_canonical_id_is_held_by_its_entry() {
         let completed = scryer_domain::CompletedDownload {
             output_share: None,
             dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+            content: scryer_domain::DownloadContent::Own,
             client_job_protocol: Some(scryer_domain::ClientJobProtocol::Usenet),
             subtitle_paths: Vec::new(),
             client_type: "weaver".into(),

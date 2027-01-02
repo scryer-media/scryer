@@ -16,6 +16,7 @@ use crate::disk::{
     Remove, Replace, reason,
 };
 use crate::import::archive_passwords::{ArchivePasswordCandidates, redact_archive_diagnostic};
+use crate::import::source::ImportSource;
 use crate::{AppError, AppResult, ArchiveExtractorPluginProvider};
 use scryer_plugin_sdk::{
     ArchivePluginFormat, ArchivePluginOperation, ArchivePluginProcessRequest,
@@ -781,17 +782,18 @@ impl ArchiveType {
 /// answers that it needs one (or that the one given is wrong) are the
 /// `passwords` candidates tried, in order; any other failure ends the attempts
 /// and is returned as it is.
-pub async fn extract_archives_if_needed(
-    dir: &Path,
+pub(crate) async fn extract_archives_if_needed(
+    source: impl Into<ImportSource>,
     is_sample: fn(&Path) -> bool,
     destination: Option<ArchiveExtractionDestination>,
     passwords: &ArchivePasswordCandidates,
     archive_provider: Option<Arc<dyn ArchiveExtractorPluginProvider>>,
 ) -> AppResult<Option<PathBuf>> {
-    let dir = dir.to_path_buf();
+    let source = source.into();
+    let dir = source.root().to_path_buf();
     let sets = {
-        let dir = dir.clone();
-        tokio::task::spawn_blocking(move || plan_archive_extraction(&dir, is_sample))
+        let source = source.clone();
+        tokio::task::spawn_blocking(move || plan_archive_extraction(&source, is_sample))
             .await
             .map_err(|e| AppError::Repository(format!("archive detection task failed: {e}")))?
             .map_err(classify_archive_failure)?
@@ -816,7 +818,7 @@ pub async fn extract_archives_if_needed(
     };
     if Disk::process().is_on_network_share(&destination.staging_parent) {
         return Ok(extract_onto_share(
-            &dir,
+            &source,
             sets,
             is_sample,
             passwords,
@@ -839,7 +841,7 @@ pub async fn extract_archives_if_needed(
 
     let workspace_root = workspace.root.clone();
     let extraction =
-        extract_into_workspace(&workspace, &dir, sets, is_sample, passwords, &provider)
+        extract_into_workspace(&workspace, &source, sets, is_sample, passwords, &provider)
             .await
             .map(|(has_media, _)| has_media);
 
@@ -863,7 +865,7 @@ pub async fn extract_archives_if_needed(
 /// The archive sets of one download, found and matched to an installed
 /// extractor before anything is written.
 pub(crate) struct PlannedArchiveExtraction {
-    dir: PathBuf,
+    source: ImportSource,
     sets: Vec<(PathBuf, ArchiveType)>,
     is_sample: fn(&Path) -> bool,
     digest: String,
@@ -887,12 +889,13 @@ pub(crate) struct DownloadArchiveOutput {
 /// archive no installed plugin extracts is refused here, before any folder
 /// exists.
 pub(crate) async fn plan_download_extraction(
-    dir: &Path,
+    source: impl Into<ImportSource>,
     is_sample: fn(&Path) -> bool,
     archive_provider: Option<&Arc<dyn ArchiveExtractorPluginProvider>>,
 ) -> AppResult<Option<PlannedArchiveExtraction>> {
-    let dir = dir.to_path_buf();
-    let sized = planned_archive_sets(&dir).await?;
+    let source = source.into();
+    let dir = source.root().to_path_buf();
+    let sized = planned_archive_sets(&source).await?;
     if sized.is_empty() {
         return Ok(None);
     }
@@ -919,7 +922,7 @@ pub(crate) async fn plan_download_extraction(
         }
     }
     Ok(Some(PlannedArchiveExtraction {
-        dir,
+        source,
         sets,
         is_sample,
         digest,
@@ -928,9 +931,11 @@ pub(crate) async fn plan_download_extraction(
 
 /// The download's archive sets with their first volumes' sizes, off the
 /// async runtime.
-async fn planned_archive_sets(dir: &Path) -> AppResult<Vec<(PathBuf, ArchiveType, Option<u64>)>> {
-    let dir = dir.to_path_buf();
-    tokio::task::spawn_blocking(move || plan_archive_sets_sized(&dir))
+async fn planned_archive_sets(
+    source: &ImportSource,
+) -> AppResult<Vec<(PathBuf, ArchiveType, Option<u64>)>> {
+    let source = source.clone();
+    tokio::task::spawn_blocking(move || plan_archive_sets_sized(&source))
         .await
         .map_err(|e| AppError::Repository(format!("archive detection task failed: {e}")))?
         .map_err(classify_archive_failure)
@@ -969,12 +974,15 @@ fn archive_set_digest(
 /// The digest [`plan_download_extraction`] would record for the download,
 /// from the same listing and without an extractor; `None` when it holds no
 /// archive set.
-pub(crate) async fn download_archive_digest(dir: &Path) -> AppResult<Option<String>> {
-    let sets = planned_archive_sets(dir).await?;
+pub(crate) async fn download_archive_digest(
+    source: impl Into<ImportSource>,
+) -> AppResult<Option<String>> {
+    let source = source.into();
+    let sets = planned_archive_sets(&source).await?;
     if sets.is_empty() {
         return Ok(None);
     }
-    archive_set_digest(dir, &sets).map(Some)
+    archive_set_digest(source.root(), &sets).map(Some)
 }
 
 /// Extract a planned download into its fixed workspace. Any failure removes
@@ -988,7 +996,7 @@ pub(crate) async fn extract_planned_download(
 ) -> AppResult<DownloadArchiveOutput> {
     if Disk::process().is_on_network_share(&destination.staging_parent) {
         let totals = extract_onto_share(
-            &plan.dir,
+            &plan.source,
             plan.sets,
             plan.is_sample,
             passwords,
@@ -1012,7 +1020,7 @@ pub(crate) async fn extract_planned_download(
     );
     match extract_into_workspace(
         &workspace,
-        &plan.dir,
+        &plan.source,
         plan.sets,
         plan.is_sample,
         passwords,
@@ -1207,7 +1215,7 @@ impl LocalExtraction {
 /// gives no file numbers and a workspace could never be removed again.
 /// `None` when the output holds nothing `publish` asks for.
 async fn extract_onto_share(
-    source: &Path,
+    source: &ImportSource,
     sets: Vec<(PathBuf, ArchiveType)>,
     is_sample: fn(&Path) -> bool,
     passwords: &ArchivePasswordCandidates,
@@ -1556,18 +1564,23 @@ fn classify_archive_failure(error: AppError) -> AppError {
 /// failure even when another set produced valid video.
 async fn extract_into_workspace(
     workspace: &ArchiveExtractionWorkspace,
-    source: &Path,
+    source: &ImportSource,
     sets: Vec<(PathBuf, ArchiveType)>,
     is_sample: fn(&Path) -> bool,
     passwords: &ArchivePasswordCandidates,
     provider: &Arc<dyn ArchiveExtractorPluginProvider>,
 ) -> AppResult<(bool, PluginOutputTotals)> {
-    let source = if Disk::process().follow(source).await.kind() == Some(EntryKind::File) {
-        source.parent().unwrap_or(Path::new("."))
+    let input_bytes = if source.lists_files() {
+        listed_archive_source_bytes(source).await?
     } else {
-        source
+        let root = source.root();
+        let root = if Disk::process().follow(root).await.kind() == Some(EntryKind::File) {
+            root.parent().unwrap_or(Path::new("."))
+        } else {
+            root
+        };
+        inventory_bytes(root, false).await?
     };
-    let input_bytes = inventory_bytes(source, false).await?;
     // Give large scene releases proportionally more decoding time. Queue
     // admission is excluded by the host; all candidate attempts share this cap.
     let mut totals = PluginOutputTotals {
@@ -1676,6 +1689,19 @@ async fn extract_into_workspace(
 /// The bytes of the regular files in a bounded inventory of `dir`, read on one
 /// blocking thread. With `only_with_par2`, zero unless the inventory holds a
 /// PAR2 file.
+/// The size of the files a listed download's archives are read from.
+async fn listed_archive_source_bytes(source: &ImportSource) -> AppResult<u64> {
+    let source = source.clone();
+    tokio::task::spawn_blocking(move || {
+        Ok(listed_archive_source_files(&source)?
+            .iter()
+            .filter_map(|(_, size)| *size)
+            .fold(0u64, u64::saturating_add))
+    })
+    .await
+    .map_err(|e| AppError::Repository(format!("archive detection task failed: {e}")))?
+}
+
 async fn inventory_bytes(dir: &Path, only_with_par2: bool) -> AppResult<u64> {
     let dir = dir.to_path_buf();
     tokio::task::spawn_blocking(move || {
@@ -1948,11 +1974,11 @@ fn ensure_source_outside_output(source_dir: &Path, output_dir: &Path) -> AppResu
     Ok(())
 }
 
-pub fn archive_extraction_would_be_needed(
-    dir: &Path,
+pub(crate) fn archive_extraction_would_be_needed(
+    source: impl Into<ImportSource>,
     is_sample: fn(&Path) -> bool,
 ) -> AppResult<bool> {
-    Ok(!plan_archive_extraction(dir, is_sample)?.is_empty())
+    Ok(!plan_archive_extraction(source, is_sample)?.is_empty())
 }
 
 /// Check if an extraction error indicates a password-protected archive.
@@ -1968,10 +1994,10 @@ pub fn is_timeout_error(error: &AppError) -> bool {
 /// itself when it is an archive file, otherwise every set `find_archive_sets`
 /// discovers, including archives beside loose video.
 fn plan_archive_extraction(
-    dir: &Path,
+    source: impl Into<ImportSource>,
     _is_sample: fn(&Path) -> bool,
 ) -> AppResult<Vec<(PathBuf, ArchiveType)>> {
-    Ok(plan_archive_sets_sized(dir)?
+    Ok(plan_archive_sets_sized(&source.into())?
         .into_iter()
         .map(|(path, archive_type, _)| (path, archive_type))
         .collect())
@@ -1979,7 +2005,16 @@ fn plan_archive_extraction(
 
 /// [`plan_archive_extraction`], with each first volume's size as the
 /// listing (or the download's own reading) gave it.
-fn plan_archive_sets_sized(dir: &Path) -> AppResult<Vec<(PathBuf, ArchiveType, Option<u64>)>> {
+fn plan_archive_sets_sized(
+    source: &ImportSource,
+) -> AppResult<Vec<(PathBuf, ArchiveType, Option<u64>)>> {
+    source.ensure_readable()?;
+    if source.lists_files() {
+        return within_archive_set_limit(archive_sets_of_inventory(listed_archive_source_files(
+            source,
+        )?));
+    }
+    let dir = source.root();
     let reading = Disk::process().fresh_blocking(dir);
     let Some(kind) = reading.kind() else {
         return Err(AppError::Repository(format!(
@@ -2002,7 +2037,40 @@ fn plan_archive_sets_sized(dir: &Path) -> AppResult<Vec<(PathBuf, ArchiveType, O
             .collect());
     }
 
-    let sets = find_archive_sets_sized(dir)?;
+    within_archive_set_limit(find_archive_sets_sized(dir)?)
+}
+
+/// The files of a download whose client listed them. A listed file that is
+/// gone is left out, as an import's scan leaves it out; a link is never
+/// followed.
+fn listed_archive_source_files(source: &ImportSource) -> AppResult<Vec<(PathBuf, Option<u64>)>> {
+    let mut files = Vec::new();
+    for top in source.scan_roots()? {
+        let reading = Disk::process().fresh_blocking(top);
+        match reading.kind() {
+            Some(EntryKind::File) => files.push((top.to_path_buf(), reading.size())),
+            Some(EntryKind::Directory) if !is_excluded_archive_discovery_dir(top) => files.extend(
+                archive_inventory_sized(top, MAX_ARCHIVE_DISCOVERY_DEPTH)?
+                    .into_iter()
+                    .filter(|(path, _)| source.owns(path)),
+            ),
+            None if reading.exists() != Some(false) => {
+                return Err(AppError::Repository(format!(
+                    "archive source inspection failed: {}",
+                    reading
+                        .unknown_reason()
+                        .unwrap_or(reason::DISK_PATH_MISSING)
+                )));
+            }
+            Some(_) | None => {}
+        }
+    }
+    Ok(files)
+}
+
+fn within_archive_set_limit(
+    sets: Vec<(PathBuf, ArchiveType, Option<u64>)>,
+) -> AppResult<Vec<(PathBuf, ArchiveType, Option<u64>)>> {
     if sets.len() > MAX_ARCHIVE_SETS {
         return Err(AppError::validation_refused(
             crate::ImportReason::DownloadHoldsMoreArchiveSets,
@@ -2901,7 +2969,15 @@ fn find_archive_sets(dir: &Path) -> AppResult<Vec<(PathBuf, ArchiveType)>> {
 /// [`find_archive_sets`], with each first volume's size as the listing gave
 /// it.
 fn find_archive_sets_sized(dir: &Path) -> AppResult<Vec<(PathBuf, ArchiveType, Option<u64>)>> {
-    let listed = archive_inventory_sized(dir, MAX_ARCHIVE_DISCOVERY_DEPTH)?;
+    Ok(archive_sets_of_inventory(archive_inventory_sized(
+        dir,
+        MAX_ARCHIVE_DISCOVERY_DEPTH,
+    )?))
+}
+
+fn archive_sets_of_inventory(
+    listed: Vec<(PathBuf, Option<u64>)>,
+) -> Vec<(PathBuf, ArchiveType, Option<u64>)> {
     let sizes: std::collections::HashMap<PathBuf, Option<u64>> = listed.iter().cloned().collect();
     let files = listed.into_iter().map(|(path, _)| path);
     let mut by_directory = std::collections::BTreeMap::<PathBuf, Vec<PathBuf>>::new();
@@ -2915,14 +2991,14 @@ fn find_archive_sets_sized(dir: &Path) -> AppResult<Vec<(PathBuf, ArchiveType, O
     }
     let mut directories: Vec<_> = by_directory.into_iter().collect();
     directories.sort_by_key(|(path, _)| (path.components().count(), path.clone()));
-    Ok(directories
+    directories
         .into_iter()
         .flat_map(|(_, paths)| archive_sets_in_paths(paths))
         .map(|(path, archive_type)| {
             let size = sizes.get(&path).copied().flatten();
             (path, archive_type, size)
         })
-        .collect())
+        .collect()
 }
 
 /// A bounded inventory that never follows links or silently truncates a source.

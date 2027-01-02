@@ -3879,6 +3879,10 @@ const nl: LocaleDictionary = {
     "De server heeft de aanmelding bij de netwerkshare geweigerd.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "De server heeft geen netwerkshare met die naam.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "De voltooide download staat in een map die andere downloads ook kunnen gebruiken, en de downloadclient kan niet aangeven welke bestanden erbij horen.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "De downloadclient heeft nog niet gemeld welke bestanden bij deze download horen.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "De voltooide download kon niet worden gelezen.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

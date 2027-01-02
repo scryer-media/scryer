@@ -3362,6 +3362,92 @@ async fn localized_search_languages_inherit_override_and_ignore_metadata_languag
     }
 }
 
+/// A German title is asked for once more per indexer, written out, and a
+/// release named that way is accepted. A title without such letters costs
+/// nothing more.
+#[tokio::test]
+async fn a_german_title_is_also_searched_written_out_and_its_release_accepted() {
+    for (name, release, expected_queries) in [
+        (
+            "Die Müller Straße",
+            "Die.Mueller.Strasse.2019.GERMAN.1080p.WEB-DL-GROUP",
+            vec!["Die Müller Straße 2019", "Die Mueller Strasse 2019"],
+        ),
+        (
+            "Der Hafen",
+            "Der.Hafen.2019.GERMAN.1080p.WEB-DL-GROUP",
+            vec!["Der Hafen 2019"],
+        ),
+    ] {
+        let indexer = ScriptedIndexerClient::default()
+            .with_releases("idx-german", vec![nzb_release(release, "german-result")])
+            .await;
+        let (app, user) = bootstrap_search(
+            Arc::new(StoredSettingsRepo::default()),
+            indexer.clone(),
+            vec![synthetic_direct_nab_indexer_config("idx-german", "newznab")],
+        );
+        create_enabled_download_client_config(&app, &user, "Primary", "nzbget").await;
+        let title = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: name.into(),
+                    facet: MediaFacet::Movie,
+                    min_availability: Some("announced".into()),
+                    year: Some(2019),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let title = app
+            .services
+            .catalog
+            .titles
+            .update_title_hydrated_metadata(
+                &title.id,
+                TitleMetadataUpdate {
+                    metadata_language: Some("deu".into()),
+                    year: Some(2019),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let subject = app
+            .resolve_release_search_subject_for_title(&title)
+            .await
+            .unwrap();
+        let results = app
+            .search_and_evaluate_subject_restricted(
+                &title,
+                &subject,
+                "german-test",
+                SearchMode::Interactive,
+                tokio_util::sync::CancellationToken::new(),
+                Some(HashSet::from(["idx-german".into()])),
+                None,
+                Utc::now(),
+            )
+            .await
+            .unwrap();
+        let queries: Vec<String> = indexer
+            .calls()
+            .await
+            .iter()
+            .map(|call| call.query.clone())
+            .collect();
+        assert_eq!(queries, expected_queries, "{name}");
+        assert_eq!(results.len(), 1, "{name}");
+        assert_eq!(
+            results[0].auto_decision_code.as_deref(),
+            Some("eligible"),
+            "{name}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn localized_search_failure_retains_primary_results() {
     let mut indexer = ScriptedIndexerClient::default()

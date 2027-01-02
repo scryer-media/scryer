@@ -323,6 +323,10 @@ const da: LocaleDictionary = {
     "Serveren afviste login til netværkssharet.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Serveren har ikke noget netværksshare med det navn.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Den færdige download ligger i en mappe, som andre downloads også kan bruge, og downloadklienten kan ikke oplyse, hvilke filer der er dens.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Downloadklienten har endnu ikke oplyst, hvilke filer der hører til denne download.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Den færdige download kunne ikke læses.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

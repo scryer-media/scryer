@@ -360,6 +360,99 @@ async fn a_reported_file_is_recycled_or_deleted_outright_by_the_recycle_bin_sett
     }
 }
 
+/// A library file that is a link can be marked bad and removed: the link goes
+/// to the bin, or is deleted with the bin off, and the file it names stays.
+/// A file changed behind the link is not the one reported.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_reported_library_link_is_removed_and_the_file_it_names_stays() {
+    use scryer_application::media_issues::SubmitMediaIssueInput;
+    use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
+
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Linked File Fixture", "97115").await;
+    seed_recycle_bin_setting(&ctx).await;
+    let store = std::sync::Arc::new(BlocklistStore::new(ctx.db.datastore()));
+    let app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_blocklist_repo(store.clone()));
+    let operator = app.find_or_create_default_user().await.expect("operator");
+    let mount = tempfile::tempdir().expect("a folder outside the library");
+
+    for (index, bin_on) in [true, false].into_iter().enumerate() {
+        set_recycle_bin(&app, &operator, bin_on).await;
+        let name = format!("synthetic-linked-{index}.mkv");
+        let (file_id, link) =
+            seed_primary_file(&ctx, &fixture, &name, &fixture.episodes[index]).await;
+        let target = mount.path().join(&name);
+        std::fs::rename(&link, &target).expect("move the file out of the library");
+        std::os::unix::fs::symlink(&target, &link).expect("link the library file");
+        let content = std::fs::read(&target).expect("read fixture");
+
+        let issue = app
+            .submit_media_issue(
+                &operator,
+                SubmitMediaIssueInput {
+                    media_file_id: file_id.clone(),
+                    reason: scryer_domain::MediaIssueReason::WrongContent,
+                    details: None,
+                    remediation: scryer_domain::MediaIssueRemediation::MarkBad,
+                },
+            )
+            .await
+            .expect("a linked file can be marked bad");
+        let preview = app
+            .preview_media_issue_recycle(&operator, &issue.id)
+            .await
+            .expect("preview");
+        assert_eq!(
+            preview.preview.sample_paths,
+            vec![link.display().to_string()],
+            "only the link is removed"
+        );
+
+        std::fs::write(&target, vec![b'x'; content.len()]).expect("change the named file");
+        let changed = app
+            .approve_media_issue_recycle_search(
+                &operator,
+                &issue.id,
+                &preview.preview.fingerprint,
+                false,
+            )
+            .await
+            .expect_err("the file behind the link changed");
+        assert_eq!(
+            changed.validation_reason(),
+            Some("MEDIA_SOURCE_CHANGED_DURING_INSPECTION")
+        );
+        assert!(std::fs::symlink_metadata(&link).is_ok(), "the link stays");
+        std::fs::write(&target, &content).expect("put the content back");
+
+        app.approve_media_issue_recycle_search(
+            &operator,
+            &issue.id,
+            &preview.preview.fingerprint,
+            false,
+        )
+        .await
+        .expect("confirm");
+        let settled = settled_media_issue(&store, &issue.id).await;
+        assert_eq!(settled.execution_error_code, None, "{settled:?}");
+        assert!(std::fs::symlink_metadata(&link).is_err(), "the link left");
+        assert_eq!(
+            std::fs::read(&target).expect("the named file stays"),
+            content
+        );
+        assert!(
+            ctx.media_files
+                .get_media_file_by_id(&file_id)
+                .await
+                .expect("read file row")
+                .is_none()
+        );
+    }
+}
+
 /// A recycle bin that is on but whose folder sits inside the library cannot
 /// be used: the preview refuses, and the file is not deleted outright instead.
 #[cfg(unix)]

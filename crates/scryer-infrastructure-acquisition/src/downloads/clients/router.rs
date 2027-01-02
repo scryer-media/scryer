@@ -302,7 +302,7 @@ fn download_client_remote_path_mappings(
 /// Whether a completed row of this client may name the parent of its release
 /// folder, so the release folder is looked for on disk. TorBox reports the
 /// engine's own job folder, so probing for it decides nothing. Weaver reports
-/// each job's own folder too, for NZBs as before torrents and for torrents.
+/// each NZB job's own folder, and lists a torrent's files.
 fn completed_import_dir_may_be_parent(client_type: &str) -> bool {
     client_type != super::torbox::client::CLIENT_TYPE && client_type != "weaver"
 }
@@ -340,6 +340,7 @@ fn normalize_completed_download_import_dir(item: &mut scryer_domain::CompletedDo
         "resolved completed download release directory from client-reported parent"
     );
     item.dest_dir = release_dir.to_string_lossy().into_owned();
+    item.content = scryer_domain::DownloadContent::Own;
 }
 
 #[derive(Clone)]
@@ -711,6 +712,14 @@ impl DownloadClient for FeedbackTimeoutDownloadClient {
         .await
     }
 
+    async fn completed_download_content(
+        &self,
+        completed: &scryer_domain::CompletedDownload,
+    ) -> AppResult<scryer_domain::DownloadContent> {
+        self.run_feedback_read(self.inner.completed_download_content(completed))
+            .await
+    }
+
     async fn pause_queue_item(&self, id: &str) -> AppResult<()> {
         self.inner.pause_queue_item(id).await
     }
@@ -803,6 +812,10 @@ impl DownloadClient for FeedbackTimeoutDownloadClient {
         self.inner
             .mark_imported_non_destructive_for_client_id(client_id, request)
             .await
+    }
+
+    fn reads_client_status(&self) -> bool {
+        self.inner.reads_client_status()
     }
 
     async fn get_client_status(&self) -> AppResult<scryer_application::DownloadClientStatus> {
@@ -4233,6 +4246,47 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             .await
     }
 
+    async fn completed_download_content(
+        &self,
+        completed: &scryer_domain::CompletedDownload,
+    ) -> AppResult<scryer_domain::DownloadContent> {
+        let client_id = completed.client_id.trim();
+        let Some(client) = self.resolve_client_for_id(client_id).await? else {
+            return Ok(completed.content.clone());
+        };
+        let content = client.completed_download_content(completed).await?;
+        // A client whose folder setting for a category makes no job folders,
+        // or that reports the folder a download without one was saved in,
+        // names its own output folder, which every such download shares.
+        if content != scryer_domain::DownloadContent::Own
+            || !completed_import_dir_may_be_parent(&completed.client_type)
+            || completed.folder_has_its_name()
+        {
+            return Ok(content);
+        }
+        let status = match self.get_client_status_for_client_id(client_id).await {
+            Ok(status) => status,
+            Err(error) if client.reads_client_status() => return Err(error),
+            Err(error) => {
+                debug!(
+                    client_id,
+                    error = %error,
+                    "download client does not say which folders it writes under"
+                );
+                return Ok(content);
+            }
+        };
+        let dest_dir = Path::new(completed.dest_dir.trim());
+        if status
+            .remote_output_roots
+            .iter()
+            .any(|root| Path::new(root.trim()) == dest_dir)
+        {
+            return Ok(scryer_domain::DownloadContent::Shared);
+        }
+        Ok(content)
+    }
+
     async fn pause_queue_item(&self, id: &str) -> AppResult<()> {
         if let Some(client) = self.resolve_client_for_queue_action(id, false).await? {
             return client.pause_queue_item(id).await;
@@ -5186,6 +5240,7 @@ mod tests {
             Ok(vec![scryer_domain::CompletedDownload {
                 output_share: None,
                 dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                content: scryer_domain::DownloadContent::Own,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9379,6 +9434,7 @@ mod tests {
                     .push(scryer_domain::CompletedDownload {
                         output_share: None,
                         dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                        content: scryer_domain::DownloadContent::Own,
                         client_job_protocol: None,
                         subtitle_paths: Vec::new(),
                         client_type: "qbittorrent".to_string(),
@@ -9498,6 +9554,7 @@ mod tests {
             scryer_domain::CompletedDownload {
                 output_share: None,
                 dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                content: scryer_domain::DownloadContent::Own,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9516,6 +9573,7 @@ mod tests {
             scryer_domain::CompletedDownload {
                 output_share: None,
                 dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                content: scryer_domain::DownloadContent::Own,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9536,6 +9594,7 @@ mod tests {
             scryer_domain::CompletedDownload {
                 output_share: None,
                 dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                content: scryer_domain::DownloadContent::Own,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9554,6 +9613,7 @@ mod tests {
             scryer_domain::CompletedDownload {
                 output_share: None,
                 dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                content: scryer_domain::DownloadContent::Own,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9623,6 +9683,7 @@ mod tests {
             .push(scryer_domain::CompletedDownload {
                 output_share: None,
                 dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                content: scryer_domain::DownloadContent::Own,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9688,6 +9749,7 @@ mod tests {
             .push(scryer_domain::CompletedDownload {
                 output_share: None,
                 dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                content: scryer_domain::DownloadContent::Own,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9785,6 +9847,7 @@ mod tests {
             let mut item = scryer_domain::CompletedDownload {
                 output_share: None,
                 dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                content: scryer_domain::DownloadContent::Own,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "any-torrent-client".to_string(),
@@ -9819,6 +9882,7 @@ mod tests {
             let mut item = scryer_domain::CompletedDownload {
                 output_share: None,
                 dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                content: scryer_domain::DownloadContent::Own,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "any-torrent-client".to_string(),
@@ -10043,6 +10107,7 @@ mod tests {
             .push(scryer_domain::CompletedDownload {
                 output_share: None,
                 dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                content: scryer_domain::DownloadContent::Own,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "torrent-client".to_string(),
@@ -10124,6 +10189,7 @@ mod tests {
             .push(scryer_domain::CompletedDownload {
                 output_share: None,
                 dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                content: scryer_domain::DownloadContent::Own,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -10179,6 +10245,7 @@ mod tests {
             Some(vec![scryer_domain::CompletedDownload {
                 output_share: None,
                 dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                content: scryer_domain::DownloadContent::Own,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -10338,6 +10405,67 @@ mod tests {
             status.remote_output_roots,
             vec!["/Volumes/downloads/complete".to_string()]
         );
+    }
+
+    #[tokio::test]
+    async fn a_download_in_the_client_s_own_output_folder_has_no_folder_of_its_own() {
+        let client = Arc::new(MockDownloadClient::default());
+        *client.status.lock().unwrap() = DownloadClientStatus {
+            remote_output_roots: vec!["/downloads/complete/series/".to_string()],
+            ..DownloadClientStatus::default()
+        };
+        let plugin_provider: Arc<dyn DownloadClientPluginProvider> =
+            Arc::new(MockDownloadClientPluginProvider {
+                accepted_inputs: vec!["torrent_file".to_string()],
+                clients: vec![("client-a".to_string(), client.clone())],
+            });
+        let router = PrioritizedDownloadClientRouter::new(
+            Arc::new(MockDownloadClientConfigRepository {
+                configs: vec![test_config("client-a", "Client A", "qbittorrent", 0)],
+            }),
+            Arc::new(MockSettingsRepository::default()),
+            null_staged_nzb_store(),
+            test_pipeline_limit(),
+            Some(plugin_provider),
+        );
+        let completed = |dest_dir: &str| scryer_domain::CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+            content: scryer_domain::DownloadContent::Own,
+            client_job_protocol: None,
+            client_type: "qbittorrent".to_string(),
+            client_id: "client-a".to_string(),
+            download_client_item_id: "item-1".to_string(),
+            download_id: None,
+            name: "Synthetic.Show.S01E01-GRP".to_string(),
+            release_name: None,
+            dest_dir: dest_dir.to_string(),
+            category: None,
+            size_bytes: None,
+            completed_at: None,
+            parameters: Vec::new(),
+            posted_file_names: Vec::new(),
+            subtitle_paths: Vec::new(),
+        };
+
+        for (dest_dir, expected) in [
+            (
+                "/downloads/complete/series",
+                scryer_domain::DownloadContent::Shared,
+            ),
+            (
+                "/downloads/complete/series/renamed-by-the-client",
+                scryer_domain::DownloadContent::Own,
+            ),
+        ] {
+            assert_eq!(
+                router
+                    .completed_download_content(&completed(dest_dir))
+                    .await
+                    .expect("an answer"),
+                expected
+            );
+        }
     }
 
     #[test]

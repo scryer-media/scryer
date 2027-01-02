@@ -941,6 +941,10 @@ const zh_HK: LocaleDictionary = {
     "伺服器拒絕了網絡共享的登入。",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "伺服器上沒有該名稱的網絡共享。",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "已完成的下載位於可能與其他下載共用的資料夾中，下載客戶端無法指明哪些檔案屬於它。",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "下載客戶端尚未回報哪些檔案屬於此下載。",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "無法讀取已完成的下載。",
   "error.reason.LIST_SOURCE_RATE_LIMITED": "清單提供者要求減少請求次數。",

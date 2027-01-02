@@ -530,13 +530,7 @@ pub fn extract_base_metadata(
 
         match normalized.as_str() {
             "language" => {
-                let items: Vec<String> = value
-                    .split(" - ")
-                    .map(|v| v.trim())
-                    .filter(|v| !v.is_empty())
-                    .map(ToString::to_string)
-                    .collect();
-                languages.extend(items);
+                extend_attr_list(&mut languages, split_profile_list(value, " - "));
             }
             "grabs" => {
                 grabs = value.trim().replace(',', "").parse::<i64>().ok();
@@ -620,24 +614,41 @@ fn extract_mapped_metadata(
     }
 
     for mapping in mappings {
-        let Some(value) = pairs.iter().find_map(|(name, value)| {
-            let normalized = normalize_attribute_name(name);
-            mapping
-                .provider_names
-                .iter()
-                .any(|candidate| normalize_attribute_name(candidate) == normalized)
-                .then_some(value)
-        }) else {
-            continue;
-        };
-
         use ProfileAttributeValue::{Integer, List, Password};
         use scryer_plugin_sdk::PluginNewznabCanonicalAttribute as Field;
-        match (
-            mapping.canonical_field,
-            parse_profile_attribute_value(mapping.value_kind, value),
-        ) {
-            (Field::Languages, Some(List(values))) => languages.extend(values),
+
+        let mut named = pairs
+            .iter()
+            .filter(|(name, _)| {
+                let normalized = normalize_attribute_name(name);
+                mapping
+                    .provider_names
+                    .iter()
+                    .any(|candidate| normalize_attribute_name(candidate) == normalized)
+            })
+            .map(|(_, value)| value);
+        let Some(first) = named.next() else {
+            continue;
+        };
+        // An indexer may send a list as one attribute per value, so every
+        // one counts; a single value is the first one sent.
+        let value = match parse_profile_attribute_value(mapping.value_kind, first) {
+            Some(List(first)) => {
+                let mut values = Vec::new();
+                extend_attr_list(&mut values, first);
+                for value in named {
+                    if let Some(List(more)) =
+                        parse_profile_attribute_value(mapping.value_kind, value)
+                    {
+                        extend_attr_list(&mut values, more);
+                    }
+                }
+                Some(List(values))
+            }
+            single => single,
+        };
+        match (mapping.canonical_field, value) {
+            (Field::Languages, Some(List(values))) => extend_attr_list(&mut languages, values),
             (Field::Subtitles, Some(List(values))) => {
                 if !values.is_empty() {
                     extra.insert("subtitles".to_string(), serde_json::json!(values));
@@ -687,6 +698,23 @@ fn normalize_attribute_name(value: &str) -> String {
         .filter(|character| character.is_ascii_alphanumeric())
         .collect::<String>()
         .to_ascii_lowercase()
+}
+
+/// The most values kept of one list attribute, far above what any release
+/// carries; the rest are left out.
+const MAX_ATTR_LIST_VALUES: usize = 256;
+
+/// Add `values` to a list attribute read so far, each once, in the order the
+/// indexer sent them.
+fn extend_attr_list(list: &mut Vec<String>, values: Vec<String>) {
+    for value in values {
+        if list.len() >= MAX_ATTR_LIST_VALUES {
+            return;
+        }
+        if !list.contains(&value) {
+            list.push(value);
+        }
+    }
 }
 
 fn split_profile_list(value: &str, separator: &str) -> Vec<String> {
@@ -4083,6 +4111,8 @@ fn apply_standard_attrs(
     result: &mut SearchResult,
     usenet_date: &mut Option<String>,
 ) {
+    let languages_claimed = !result.languages.is_empty();
+    let subtitles_claimed = !result.subtitles.is_empty();
     for (name, value) in pairs {
         let normalized = normalize_attribute_name(name);
         let trimmed = value.trim();
@@ -4152,11 +4182,11 @@ fn apply_standard_attrs(
             "grabs" if result.grabs.is_none() => {
                 result.grabs = parse_attr_i64(trimmed);
             }
-            "language" if result.languages.is_empty() && !trimmed.is_empty() => {
-                result.languages = split_attr_list(trimmed);
+            "language" if !languages_claimed => {
+                extend_attr_list(&mut result.languages, split_attr_list(trimmed));
             }
-            "subs" | "subtitles" if result.subtitles.is_empty() && !trimmed.is_empty() => {
-                result.subtitles = split_attr_list(trimmed);
+            "subs" | "subtitles" if !subtitles_claimed => {
+                extend_attr_list(&mut result.subtitles, split_attr_list(trimmed));
             }
             "genre" | "genres" if !trimmed.is_empty() => {
                 for genre in split_attr_list(trimmed) {
@@ -5372,6 +5402,64 @@ mod tests {
         changed_kind[0].value_kind = Kind::CommaSeparatedList;
         let (_, _, extra) = extract_mapped_metadata(&pairs, &changed_kind, None);
         assert!(!extra.contains_key("comments"));
+    }
+
+    #[test]
+    fn a_list_sent_as_repeated_attributes_keeps_every_value_once() {
+        use scryer_plugin_sdk::{
+            PluginNewznabAttributeValueKind as Kind, PluginNewznabCanonicalAttribute as Field,
+            PluginNewznabResponseAttributeMapping as Mapping,
+        };
+
+        let mapping = |name: &str, canonical_field, value_kind| Mapping {
+            provider_names: vec![name.to_string()],
+            canonical_field,
+            value_kind,
+        };
+        let mappings = vec![
+            mapping("language", Field::Languages, Kind::DashSeparatedList),
+            mapping("subs", Field::Subtitles, Kind::DashSeparatedList),
+            mapping("genre", Field::Genres, Kind::CommaSeparatedList),
+            mapping("grabs", Field::Grabs, Kind::Integer),
+        ];
+        let pairs: Vec<(String, String)> = [
+            ("language", "First"),
+            ("subs", "First"),
+            ("grabs", "3"),
+            ("language", "Second - Third"),
+            ("language", "First"),
+            ("subs", "Fourth"),
+            ("genre", "Drama"),
+            ("genre", "Crime, Drama"),
+            ("grabs", "9"),
+        ]
+        .into_iter()
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .collect();
+
+        let (languages, grabs, extra) = extract_mapped_metadata(&pairs, &mappings, None);
+        assert_eq!(languages, vec!["First", "Second", "Third"]);
+        assert_eq!(grabs, Some(3), "a single value is the first one sent");
+        assert_eq!(extra["subtitles"], serde_json::json!(["First", "Fourth"]));
+        assert_eq!(extra["genres"], serde_json::json!(["Drama", "Crime"]));
+
+        // The same item without a provider profile.
+        let (languages, _, _) = extract_base_metadata(&pairs, None);
+        assert_eq!(languages, vec!["First", "Second", "Third"]);
+        let mut result = make_result();
+        apply_standard_attrs(&pairs, &mut result, &mut None);
+        assert_eq!(result.languages, vec!["First", "Second", "Third"]);
+        assert_eq!(result.subtitles, vec!["First", "Fourth"]);
+
+        let flood: Vec<(String, String)> = (0..MAX_ATTR_LIST_VALUES * 2)
+            .map(|index| ("language".to_string(), format!("Synthetic {index}")))
+            .collect();
+        for languages in [
+            extract_mapped_metadata(&flood, &mappings, None).0,
+            extract_base_metadata(&flood, None).0,
+        ] {
+            assert_eq!(languages.len(), MAX_ATTR_LIST_VALUES);
+        }
     }
 
     #[test]

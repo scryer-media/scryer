@@ -10,6 +10,7 @@ use scryer_domain::{
 use scryer_rules::request::Observation;
 
 use crate::disk::Disk;
+use crate::location::resolution::MediaFileSnapshot;
 use crate::recycle_bin::MediaIssueRemovalReceipt;
 use crate::{AppError, AppResult, AppUseCase, NewMediaIssue, TitleMediaFile, UnmarkedMediaIssue};
 
@@ -955,7 +956,8 @@ impl AppUseCase {
     }
 
     /// Read the reported file's version and sampled content proof, refusing
-    /// when the file changes while it is read.
+    /// when the file changes while it is read. A library link is read as the
+    /// link it is, and both it and the file it names must hold.
     pub(crate) async fn inspect_media_issue_file(
         &self,
         file: &TitleMediaFile,
@@ -967,22 +969,22 @@ impl AppUseCase {
                 "could not verify the selected media file identity",
             )
         };
-        let (before, mark) = crate::location::resolution::regular_file_snapshot(&path)
+        let before = MediaFileSnapshot::read(&path)
             .await
             .map_err(|_| changed())?;
-        if !u64::try_from(file.size_bytes).is_ok_and(|size| mark.is_len(size)) {
+        if !u64::try_from(file.size_bytes).is_ok_and(|size| before.is_len(size)) {
             return Err(changed());
         }
         let proof = crate::fs_integrity::recorded_content_proof_async(&path)
             .await
             .map_err(|_| changed())?;
-        let (after, _) = crate::location::resolution::regular_file_snapshot(&path)
+        let after = MediaFileSnapshot::read(&path)
             .await
             .map_err(|_| changed())?;
-        if !Disk::process().version_holds(&after, &before) || !mark.is_len(proof.size_bytes) {
+        if !before.held_until(&after) || !before.is_len(proof.size_bytes) {
             return Err(changed());
         }
-        Ok((before, proof))
+        Ok((before.version, proof))
     }
 
     /// The reported file's version, read before and after the disk service
@@ -1002,11 +1004,11 @@ impl AppUseCase {
                 "the reported media file identity changed before approval",
             )
         };
-        let (before, mark) = crate::location::resolution::regular_file_snapshot(&path)
+        let before = MediaFileSnapshot::read(&path)
             .await
             .map_err(|_| changed())?;
-        if !u64::try_from(file.size_bytes).is_ok_and(|size| mark.is_len(size))
-            || !mark.is_len(issue.content.size_bytes)
+        if !u64::try_from(file.size_bytes).is_ok_and(|size| before.is_len(size))
+            || !before.is_len(issue.content.size_bytes)
         {
             return Err(changed());
         }
@@ -1017,13 +1019,13 @@ impl AppUseCase {
         {
             return Err(changed());
         }
-        let (after, _) = crate::location::resolution::regular_file_snapshot(&path)
+        let after = MediaFileSnapshot::read(&path)
             .await
             .map_err(|_| changed())?;
-        if !Disk::process().version_holds(&after, &before) {
+        if !before.held_until(&after) {
             return Err(changed());
         }
-        Ok(before)
+        Ok(before.version)
     }
 
     /// Prove the reported file is still the one reported, in the same place
@@ -1273,7 +1275,7 @@ impl AppUseCase {
         Self::require_media_issue_recyclable()?;
         let path = crate::stored_paths::stored_path_to_path_buf(&issue.file_path_snapshot);
         crate::fs_safety::refuse_uncounted_links(&path).await?;
-        let (_, library_mark) = crate::location::resolution::regular_file_snapshot(&path).await?;
+        let library_mark = crate::location::resolution::media_entry_mark(&path).await?;
         let copy = self
             .media_issue_download_copy(issue, Some(&library_mark))
             .await?;
@@ -1282,7 +1284,7 @@ impl AppUseCase {
             return Err(Self::hardlinked_file_refusal());
         }
         let preview = self
-            .preview_delete_media_file(actor, &issue.media_file_id)
+            .preview_delete_reported_media_file(actor, &issue.media_file_id)
             .await?;
         let mut sample_paths = vec![path.display().to_string()];
         let mut fingerprint = preview.fingerprint;
@@ -1342,7 +1344,8 @@ impl AppUseCase {
     /// content is the reported content. A file with two names counts only as
     /// the other name of `other_name`, the reported file or its recycled
     /// payload, proven by one volume and one file number; its content is
-    /// then that file's content. Anything else is left alone. Two indexed
+    /// then that file's content. Anything else is left alone, and a reported
+    /// link has no download copy. Two indexed
     /// reads, one probe and at most one sampled read, and only when an
     /// operator previews or runs a confirmed recycle.
     pub(crate) async fn media_issue_download_copy(
@@ -1350,6 +1353,11 @@ impl AppUseCase {
         issue: &MediaIssue,
         other_name: Option<&crate::disk::Mark>,
     ) -> AppResult<Option<MediaIssueDownloadCopy>> {
+        // A reported link may name the file in the download folder itself;
+        // only the link is ever removed.
+        if crate::disk::StoredVersion::new(&issue.file_version).is_symlink() {
+            return Ok(None);
+        }
         let workflow = &self.services.workflow;
         let Some(source) = workflow
             .import_artifacts
@@ -1487,10 +1495,9 @@ impl AppUseCase {
                     "the recycle preview changed before confirmation",
                 ));
             }
-            self.validate_delete_media_file(
+            self.validate_delete_reported_media_file(
                 &issue.media_file_id,
                 split_media_issue_recycle_fingerprint(preview_fingerprint).0,
-                None,
             )
             .await?;
         }

@@ -11138,6 +11138,16 @@ enum ImportSourceFaultValue {
 	"""
 	IMPORT_SOURCE_SHARE_NOT_FOUND
 	"""
+	The download client wrote the download into a folder other downloads use
+	and cannot say which files are its own. The import is not retried by
+	itself.
+	"""
+	IMPORT_SOURCE_FOLDER_SHARED
+	"""
+	The download client has not said yet which files are the download's.
+	"""
+	IMPORT_SOURCE_FILES_NOT_REPORTED
+	"""
 	The source could not be read for a cause that has no value of its own.
 	"""
 	IMPORT_SOURCE_UNREADABLE

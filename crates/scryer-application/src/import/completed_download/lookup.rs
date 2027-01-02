@@ -736,7 +736,24 @@ pub(super) async fn find_completed_download(
     match completed {
         Some(completed) => {
             let mut completed = with_tracked_metadata(td, completed);
-            remap_completed_download_for_client(app, &mut completed).await;
+            crate::download_client_path_mappings::settle_completed_download_location(
+                app,
+                &mut completed,
+            )
+            .await;
+            // The client named this download's files on an earlier check of
+            // the same folder; a finished download keeps them.
+            if let Some(known) = td.completed_source.as_ref().filter(|known| {
+                known.dest_dir == completed.dest_dir
+                    && matches!(known.content, scryer_domain::DownloadContent::Files { .. })
+            }) {
+                completed.content = known.content.clone();
+            }
+            crate::download_client_path_mappings::settle_completed_download_content(
+                app,
+                &mut completed,
+            )
+            .await;
             Some(completed)
         }
         None => {

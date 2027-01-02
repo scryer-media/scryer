@@ -3923,6 +3923,10 @@ const de: LocaleDictionary = {
     "Der Server hat die Anmeldung an der Netzwerkfreigabe abgelehnt.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Der Server hat keine Netzwerkfreigabe mit diesem Namen.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Der abgeschlossene Download liegt in einem Ordner, den auch andere Downloads nutzen können, und der Download-Client kann nicht angeben, welche Dateien dazugehören.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Der Download-Client hat noch nicht gemeldet, welche Dateien zu diesem Download gehören.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Der abgeschlossene Download konnte nicht gelesen werden.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

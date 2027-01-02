@@ -845,8 +845,18 @@ fn candidate_is_reusable(candidate: &IndexerSearchResult) -> bool {
     )
 }
 
+/// The names a search asks for after the title's own, in order. A German name
+/// with an umlaut or `ß` is followed by its written-out spelling, the title's
+/// own included; a spelling already asked for is not asked for again.
 fn localized_search_names(title: &Title, languages: &[String]) -> Vec<String> {
-    let mut names = title.custom_search_aliases();
+    // The operator's own aliases carry no language, and are read under the
+    // title's, as the matcher reads them.
+    let title_language = title.metadata_language.as_deref();
+    let mut names: Vec<(String, Option<&str>)> = title
+        .custom_search_aliases()
+        .into_iter()
+        .map(|name| (name, title_language))
+        .collect();
     for language in languages {
         let Some(language) = crate::normalize_detected_subtitle_language_code(language) else {
             continue;
@@ -855,7 +865,7 @@ fn localized_search_names(title: &Title, languages: &[String]) -> Vec<String> {
             .tagged_aliases
             .iter()
             .filter(|alias| alias_search_language(alias).as_ref() == Some(&language))
-            .map(|alias| alias.name.trim().to_string())
+            .map(|alias| (alias.name.trim().to_string(), Some(alias.language.as_str())))
             .collect::<Vec<_>>();
         localized.sort();
         names.extend(localized);
@@ -863,8 +873,13 @@ fn localized_search_names(title: &Title, languages: &[String]) -> Vec<String> {
     let mut seen = HashSet::from([scryer_domain::title_spelling::title_lookup_form(
         &title.name,
     )]);
-    names
+    let written_out = scryer_domain::title_spelling::german_written_out_form;
+    written_out(title.name.trim(), title_language)
         .into_iter()
+        .chain(names.into_iter().flat_map(|(name, language)| {
+            let written = written_out(&name, language);
+            std::iter::once(name).chain(written)
+        }))
         .filter(|name| {
             let key = scryer_domain::title_spelling::title_lookup_form(name);
             !key.is_empty() && seen.insert(key)
@@ -4881,6 +4896,38 @@ mod localized_query_tests {
                 "Hafenlaterne",
                 "Lanterne du Port"
             ]
+        );
+    }
+
+    #[test]
+    fn a_german_name_is_also_searched_written_out() {
+        let mut title = title_with(vec![alias("Die Löwengrube", "deu")]);
+        title.name = "Die Müller Straße".to_string();
+        // Under another language the letters are left alone.
+        assert!(localized_search_names(&title, &[]).is_empty());
+        assert_eq!(
+            localized_search_names(&title, &languages(&["deu"])),
+            vec!["Die Löwengrube", "Die Loewengrube"]
+        );
+
+        title.metadata_language = Some("deu".to_string());
+        assert_eq!(
+            localized_search_names(&title, &[]),
+            vec!["Die Mueller Strasse"]
+        );
+
+        // A spelling already asked for is not asked for twice.
+        title.options.search_aliases = vec!["Die Mueller Strasse".to_string()];
+        assert_eq!(
+            localized_search_names(&title, &[]),
+            vec!["Die Mueller Strasse"]
+        );
+        title.name = "Die Mueller Strasse".to_string();
+        title.options.search_aliases.clear();
+        title.tagged_aliases = vec![alias("Die Müller Straße", "deu")];
+        assert_eq!(
+            localized_search_names(&title, &languages(&["deu"])),
+            vec!["Die Müller Straße"]
         );
     }
 

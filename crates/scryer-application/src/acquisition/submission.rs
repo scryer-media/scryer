@@ -238,6 +238,11 @@ impl AppUseCase {
         }
     }
 
+    /// Resolve a grab to the download its client job already belongs to.
+    ///
+    /// `unsettled` is the accepted grab as it was recorded. It fences the title
+    /// when the owning submission cannot be read back: the next attempt records
+    /// it again, and the store then answers who owns the job.
     async fn adopt_canonical_download(
         &self,
         intent: &CanonicalDownloadSubmissionIntent,
@@ -245,6 +250,7 @@ impl AppUseCase {
         effective_download_id: scryer_domain::download_identity::DownloadId,
         adopted_grab: DownloadGrabResult,
         stub_adoption: ObservationStubAdoption,
+        unsettled: UncertainDownloadSubmissionClaim,
     ) -> AppResult<CanonicalDownloadSubmissionOutcome> {
         let title_id = request.title.id.as_str();
         let Some(existing) = self
@@ -255,14 +261,11 @@ impl AppUseCase {
             .await?
         else {
             // Adoption may already have withdrawn our pending intent. Keep
-            // the title fenced until this unknown acceptance is reconciled.
+            // the title fenced until this acceptance is reconciled.
             self.runtime
                 .acquisition
                 .download_submission_guards
-                .mark_uncertain(
-                    title_id,
-                    UncertainDownloadSubmissionClaim::ambiguous(effective_download_id, None),
-                );
+                .mark_uncertain(title_id, unsettled);
             return Err(AppError::DownloadSubmitAmbiguous(format!(
                 "download client reused canonical identity {effective_download_id}, but its submission could not be loaded"
             )));
@@ -339,10 +342,7 @@ impl AppUseCase {
                     self.runtime
                         .acquisition
                         .download_submission_guards
-                        .mark_uncertain(
-                            title_id,
-                            UncertainDownloadSubmissionClaim::ambiguous(download_id, None),
-                        );
+                        .mark_uncertain(title_id, unsettled);
                     return Err(AppError::DownloadSubmitAmbiguous(format!(
                         "download client reused canonical identity {download_id}, but its submission could not be loaded"
                     )));
@@ -354,6 +354,19 @@ impl AppUseCase {
                     )));
                 }
                 return Ok(accepted_existing(rebound));
+            }
+            if let CanonicalDownloadIdentityDisposition::ClaimedObserved { download_id } =
+                disposition
+            {
+                return Ok(CanonicalDownloadSubmissionOutcome::Accepted(
+                    CanonicalDownloadSubmission {
+                        grab: DownloadGrabResult {
+                            download_id: Some(download_id),
+                            ..adopted_grab
+                        },
+                        newly_submitted: true,
+                    },
+                ));
             }
         }
         Ok(CanonicalDownloadSubmissionOutcome::Accepted(
@@ -423,28 +436,26 @@ impl AppUseCase {
             .uncertain_claim(&title_id)
         {
             match claim {
-                UncertainDownloadSubmissionClaim::Ambiguous {
-                    download_id,
-                    submission,
-                } => {
-                    if let Some(submission) = submission.as_ref()
-                        && self
-                            .services
-                            .workflow
-                            .download_submissions
-                            .record_ambiguous_submission(submission.clone())
-                            .await
-                            .is_ok()
+                UncertainDownloadSubmissionClaim::Ambiguous { submission } => {
+                    let download_id = submission.download_id;
+                    if self
+                        .services
+                        .workflow
+                        .download_submissions
+                        .record_ambiguous_submission(submission)
+                        .await
+                        .is_ok()
                     {
                         // The store inserts an active binding for the ambiguous
                         // submission, so memoized resolutions are retired.
                         self.runtime
                             .acquisition
                             .invalidate_download_registry_observations();
-                        self.runtime
-                            .acquisition
-                            .download_submission_guards
-                            .clear_uncertain(&title_id);
+                        let guards = &self.runtime.acquisition.download_submission_guards;
+                        guards.clear_uncertain(&title_id);
+                        // From here the recorded intent holds the title, and
+                        // state read before it does not show that.
+                        guards.clear_title_state(&title_id);
                     }
                     return Err(AppError::DownloadSubmitAmbiguous(format!(
                         "download submission {download_id} is still uncertain for title {title_id}"
@@ -489,12 +500,30 @@ impl AppUseCase {
                         .download_submission_guards
                         .clear_uncertain(&title_id);
                     match disposition {
-                        CanonicalDownloadIdentityDisposition::Requested => {
+                        CanonicalDownloadIdentityDisposition::Requested
+                        | CanonicalDownloadIdentityDisposition::ClaimedObserved { .. } => {
+                            let submission = DownloadSubmission {
+                                download_id: disposition
+                                    .recorded_download_id(submission.download_id),
+                                ..submission
+                            };
+                            // State read before the grab was recorded would
+                            // leave its scope free for a second one.
+                            let guards = &self.runtime.acquisition.download_submission_guards;
+                            if let Some(mut state) = guards.cached_title_state(&title_id) {
+                                state.remember(submission.clone());
+                                guards.store_title_state(&title_id, state);
+                            }
                             if submission_matches_intent(&submission, &intent) {
                                 return Ok(accepted_existing(submission));
                             }
                         }
                         CanonicalDownloadIdentityDisposition::AdoptedExisting { download_id } => {
+                            let unsettled = UncertainDownloadSubmissionClaim::accepted(
+                                submission.clone(),
+                                accepted_identity,
+                                seed_goals.clone(),
+                            );
                             let adopted_grab = DownloadGrabResult {
                                 job_id: submission.download_client_item_id,
                                 client_id: submission.download_client_id,
@@ -514,6 +543,7 @@ impl AppUseCase {
                                     download_id,
                                     adopted_grab,
                                     ObservationStubAdoption::Refuse,
+                                    unsettled,
                                 )
                                 .await;
                         }
@@ -867,38 +897,52 @@ impl AppUseCase {
             Ok(grab) => grab,
             Err(error) => {
                 if error.is_download_submit_ambiguous() {
-                    let ambiguous = error.ambiguous_download_submission_client().map(
-                        |(client_id, client_type)| DownloadSubmission {
-                            download_id,
-                            title_id: title_id.clone(),
-                            facet: request.title.facet.as_str().to_string(),
-                            download_client_id: client_id.map(str::to_string),
-                            download_client_type: client_type.to_string(),
-                            download_client_item_id: String::new(),
-                            source_hint: source_hint.clone(),
-                            source_provider_id: request.indexer_id.clone(),
-                            source_provider_name: intent.source_provider_name.clone(),
-                            source_kind,
-                            source_title: request.source_title_without_password(),
-                            info_hash: request.info_hash_hint.clone(),
-                            release_size_bytes: intent.release_size_bytes,
-                            release_listing_json: intent.release_listing_json.clone(),
-                            request_signature: intent.request_signature.clone(),
-                            purpose: request.purpose,
-                            scope: intent.scope.clone(),
-                            profile_slot: intent.profile_slot.clone(),
+                    // An error that names no client adds nothing to the recorded
+                    // intent, which a client job or the release of an
+                    // unconfirmed submission settles. The claim only holds the
+                    // title until the next attempt reads that intent.
+                    let named_client = error.ambiguous_download_submission_client();
+                    let names_client = named_client.is_some();
+                    let (client_id, client_type) = named_client.map_or_else(
+                        || (request.pinned_download_client_id.clone(), String::new()),
+                        |(client_id, client_type)| {
+                            (client_id.map(str::to_string), client_type.to_string())
                         },
                     );
-                    let persisted = if let Some(ambiguous) = ambiguous.as_ref() {
-                        self.services
+                    let ambiguous = DownloadSubmission {
+                        download_id,
+                        title_id: title_id.clone(),
+                        facet: request.title.facet.as_str().to_string(),
+                        download_client_id: client_id,
+                        download_client_type: client_type,
+                        download_client_item_id: String::new(),
+                        source_hint: source_hint.clone(),
+                        source_provider_id: request.indexer_id.clone(),
+                        source_provider_name: intent.source_provider_name.clone(),
+                        source_kind,
+                        source_title: request.source_title_without_password(),
+                        info_hash: request.info_hash_hint.clone(),
+                        release_size_bytes: intent.release_size_bytes,
+                        release_listing_json: intent.release_listing_json.clone(),
+                        request_signature: intent.request_signature.clone(),
+                        purpose: request.purpose,
+                        scope: intent.scope.clone(),
+                        profile_slot: intent.profile_slot.clone(),
+                    };
+                    let persisted = names_client
+                        && self
+                            .services
                             .workflow
                             .download_submissions
                             .record_ambiguous_submission(ambiguous.clone())
                             .await
-                            .is_ok()
-                    } else {
-                        false
-                    };
+                            .is_ok();
+                    // The cached state was read before the intent was recorded,
+                    // so it does not show the title held by it.
+                    self.runtime
+                        .acquisition
+                        .download_submission_guards
+                        .clear_title_state(&title_id);
                     if persisted {
                         // The store inserted an active binding for it.
                         self.runtime
@@ -911,7 +955,7 @@ impl AppUseCase {
                             .download_submission_guards
                             .mark_uncertain(
                                 &title_id,
-                                UncertainDownloadSubmissionClaim::ambiguous(download_id, ambiguous),
+                                UncertainDownloadSubmissionClaim::ambiguous(ambiguous),
                             );
                     }
                 } else {
@@ -961,13 +1005,18 @@ impl AppUseCase {
                     .download_submission_guards
                     .mark_uncertain(
                         &title_id,
-                        UncertainDownloadSubmissionClaim::ambiguous(download_id, Some(ambiguous)),
+                        UncertainDownloadSubmissionClaim::ambiguous(ambiguous),
                     );
             } else {
-                // The store inserted an active binding for it.
+                // The store inserted an active binding for it, which state
+                // read before the grab does not show.
                 self.runtime
                     .acquisition
                     .invalidate_download_registry_observations();
+                self.runtime
+                    .acquisition
+                    .download_submission_guards
+                    .clear_title_state(&title_id);
             }
             return Err(AppError::DownloadSubmitAmbiguous(format!(
                 "download client returned a different canonical identity for title {title_id}"
@@ -1002,7 +1051,11 @@ impl AppUseCase {
                     stage = "acceptance_recorded",
                     "grab submission stage"
                 );
-                self.record_grabbed_file_names(&download_id, &grab).await;
+                self.record_grabbed_file_names(
+                    &disposition.recorded_download_id(download_id),
+                    &grab,
+                )
+                .await;
                 disposition
             }
             Err(error) => {
@@ -1030,6 +1083,11 @@ impl AppUseCase {
             download_id: effective_download_id,
         } = identity_disposition
         {
+            let unsettled = UncertainDownloadSubmissionClaim::accepted(
+                submission,
+                accepted_identity,
+                seed_goals.clone(),
+            );
             let adopted_grab = DownloadGrabResult {
                 download_id: Some(effective_download_id),
                 seed_goals: None,
@@ -1042,6 +1100,7 @@ impl AppUseCase {
                     effective_download_id,
                     adopted_grab,
                     ObservationStubAdoption::ClaimForGrab(seed_goals),
+                    unsettled,
                 )
                 .await?;
             if let Some(adopted) = self
@@ -1060,7 +1119,11 @@ impl AppUseCase {
             return Ok(outcome);
         }
 
-        state.remember(submission);
+        let download_id = identity_disposition.recorded_download_id(download_id);
+        state.remember(DownloadSubmission {
+            download_id,
+            ..submission
+        });
         self.runtime
             .acquisition
             .download_submission_guards

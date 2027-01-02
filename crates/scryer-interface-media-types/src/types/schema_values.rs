@@ -1092,6 +1092,14 @@ pub enum ImportSourceFaultValue {
     /// The host has no share with this name. The import is not retried by itself.
     #[graphql(name = "IMPORT_SOURCE_SHARE_NOT_FOUND")]
     ShareNotFound,
+    /// The download client wrote the download into a folder other downloads use
+    /// and cannot say which files are its own. The import is not retried by
+    /// itself.
+    #[graphql(name = "IMPORT_SOURCE_FOLDER_SHARED")]
+    FolderShared,
+    /// The download client has not said yet which files are the download's.
+    #[graphql(name = "IMPORT_SOURCE_FILES_NOT_REPORTED")]
+    FilesNotReported,
     /// The source could not be read for a cause that has no value of its own.
     #[graphql(name = "IMPORT_SOURCE_UNREADABLE")]
     Unreadable,

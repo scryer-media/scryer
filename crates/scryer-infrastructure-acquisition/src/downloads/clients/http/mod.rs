@@ -681,6 +681,10 @@ impl DownloadClient for HttpDownloadClient {
         self.engine.remove(id, remove_data).await
     }
 
+    fn reads_client_status(&self) -> bool {
+        true
+    }
+
     async fn get_client_status(&self) -> AppResult<scryer_application::DownloadClientStatus> {
         self.engine.ensure_started().await?;
         Ok(scryer_application::DownloadClientStatus {
@@ -833,6 +837,7 @@ pub(crate) fn completed_download_for(
     Some(CompletedDownload {
         output_share: None,
         dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+        content: scryer_domain::DownloadContent::Own,
         client_job_protocol: None,
         client_type: client_type.to_string(),
         client_id: String::new(),

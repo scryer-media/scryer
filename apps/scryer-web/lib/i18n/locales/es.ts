@@ -3924,6 +3924,10 @@ const es: LocaleDictionary = {
     "El servidor rechazó el inicio de sesión en el recurso compartido de red.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "El servidor no tiene ningún recurso compartido de red con ese nombre.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "La descarga terminada está en una carpeta que otras descargas pueden compartir, y el cliente de descarga no puede indicar qué archivos son suyos.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "El cliente de descarga aún no ha indicado qué archivos pertenecen a esta descarga.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "No se pudo leer la descarga terminada.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

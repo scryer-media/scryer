@@ -19007,6 +19007,23 @@ pub trait DownloadClient: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// Whether [`Self::get_client_status`] is this client's own read, so its
+    /// failure means the client did not answer, not that it has no status.
+    fn reads_client_status(&self) -> bool {
+        false
+    }
+
+    /// Which files under `completed.dest_dir` are the download's, asked when
+    /// its path on this host is settled and before anything there is read.
+    /// Only a client that can write several downloads into one folder has
+    /// more to say than the row it reported.
+    async fn completed_download_content(
+        &self,
+        completed: &CompletedDownload,
+    ) -> AppResult<scryer_domain::DownloadContent> {
+        Ok(completed.content.clone())
+    }
+
     /// Fetch a single completed download by its client-scoped source
     /// reference.
     ///

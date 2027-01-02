@@ -3652,6 +3652,8 @@ const RELEASED_BY_STRING: &[&str] = &[
 /// Codes of reasons that no release has carried yet. They may still be
 /// renamed. When a release ships one, its line moves to [`RELEASED`].
 const NOT_YET_RELEASED: &[&str] = &[
+    // WeaverUnsupportedReason
+    "ACQUISITION_WEAVER_SCHEMA_COMPLETED_FILES_UNSUPPORTED",
     // AnimeSeriesReason
     "CATALOG_ANIME_SERIES_PENDING",
     "CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE",
@@ -4082,6 +4084,8 @@ const NOT_YET_RELEASED: &[&str] = &[
     "IMPORT_SOURCE_ACCESS_DENIED",
     "IMPORT_SOURCE_CONNECTION_LOST",
     "IMPORT_SOURCE_CONNECTION_REFUSED",
+    "IMPORT_SOURCE_FILES_NOT_REPORTED",
+    "IMPORT_SOURCE_FOLDER_SHARED",
     "IMPORT_SOURCE_HOST_UNREACHABLE",
     "IMPORT_SOURCE_MISSING",
     "IMPORT_SOURCE_SHARE_NOT_CONNECTED",

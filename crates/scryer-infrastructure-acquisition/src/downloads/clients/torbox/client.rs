@@ -2966,6 +2966,10 @@ impl DownloadClient for TorboxDownloadClient {
         Ok(())
     }
 
+    fn reads_client_status(&self) -> bool {
+        true
+    }
+
     async fn get_client_status(&self) -> AppResult<scryer_application::DownloadClientStatus> {
         self.runtime.ensure_loaded().await?;
         Ok(scryer_application::DownloadClientStatus {

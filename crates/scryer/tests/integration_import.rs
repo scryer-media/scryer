@@ -127,6 +127,7 @@ fn scryer_completed(
     CompletedDownload {
         output_share: None,
         dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+        content: scryer_domain::DownloadContent::Own,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "nzbget".to_string(),
@@ -925,6 +926,7 @@ async fn import_returns_unmatched_when_title_not_found() {
     let completed = CompletedDownload {
         output_share: None,
         dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+        content: scryer_domain::DownloadContent::Own,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "nzbget".to_string(),
@@ -1404,6 +1406,7 @@ async fn import_movie_decypharr_symlink_release_folder_succeeds() {
     let completed = CompletedDownload {
         output_share: None,
         dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+        content: scryer_domain::DownloadContent::Own,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "qbittorrent".to_string(),
@@ -1499,6 +1502,7 @@ async fn import_movie_decypharr_symlink_release_folder_uses_remote_path_mapping(
     let completed = CompletedDownload {
         output_share: None,
         dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+        content: scryer_domain::DownloadContent::Own,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "qbittorrent".to_string(),
@@ -1917,6 +1921,94 @@ async fn automatic_import_series_pack_imports_every_episode_from_the_bounded_dir
         episode_ids,
         std::collections::BTreeSet::from([episode_1.id.as_str(), episode_2.id.as_str()])
     );
+}
+
+/// A single-file torrent saved straight into its category folder, beside
+/// files of other downloads.
+#[tokio::test]
+async fn import_takes_only_the_download_s_own_file_from_a_folder_others_share() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_imports(&ctx).await;
+    let user = ctx.app.find_or_create_default_user().await.unwrap();
+    let category = tempfile::tempdir().expect("category folder");
+    let own_name = "Pack.Show.S01E01.1080p.WEB-DL.H264.mkv";
+    let own = copy_import_fixture(category.path(), 1080, own_name);
+    pad_file_past_series_sample_threshold(&own);
+    let own_bytes = std::fs::read(&own).expect("own file");
+    // One of another series, and a later-named one of the same episode.
+    let neighbours = [
+        "Other.Show.S01E01.1080p.WEB-DL.H264.mkv",
+        "Pack.Show.S01E01.2160p.WEB-DL.H264-OTHER.mkv",
+    ]
+    .map(|name| {
+        let path = copy_import_fixture(category.path(), 720, name);
+        pad_file_past_series_sample_threshold(&path);
+        path
+    });
+    let neighbour_bytes = neighbours
+        .each_ref()
+        .map(|path| std::fs::read(path).expect("neighbour"));
+    let dest_root = tempfile::tempdir().expect("dest tempdir");
+    let title = add_short_form_series_title(
+        &ctx,
+        "title-shared-category",
+        "Pack Show",
+        dest_root.path().to_str().unwrap(),
+    )
+    .await;
+    let episode = seed_short_form_series_episode(&ctx, &title).await;
+    let mut completed = scryer_completed(
+        "dl-shared-category",
+        category.path().to_str().unwrap(),
+        &title.id,
+        "series",
+    );
+
+    completed.content = scryer_domain::DownloadContent::Shared;
+    let refused = import_completed_download(&app, &user, &completed).await;
+    match refused {
+        Ok(result) => assert_eq!(
+            result.source_fault,
+            Some(scryer_domain::ImportSourceFault::FolderShared),
+            "{result:?}"
+        ),
+        Err(error) => assert_eq!(
+            error.import_source_fault(),
+            Some(scryer_domain::ImportSourceFault::FolderShared),
+            "{error:?}"
+        ),
+    }
+    assert!(
+        ctx.media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("list media files")
+            .is_empty()
+    );
+
+    completed.download_client_item_id = "dl-shared-category-listed".to_string();
+    completed.content = scryer_domain::DownloadContent::Files {
+        paths: vec![own_name.to_string()],
+    };
+    let result = import_completed_download(&app, &user, &completed)
+        .await
+        .expect("import the listed file");
+
+    assert_eq!(result.decision, ImportDecision::Imported, "{result:?}");
+    let media_files = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files");
+    assert_eq!(media_files.len(), 1);
+    assert_eq!(
+        media_files[0].episode_id.as_deref(),
+        Some(episode.id.as_str())
+    );
+    assert!(std::fs::read(&media_files[0].file_path).expect("imported file") == own_bytes);
+    for (path, before) in neighbours.iter().zip(neighbour_bytes) {
+        assert!(std::fs::read(path).expect("neighbour stays") == before);
+    }
 }
 
 const BETTER_COPY_PACK_RELEASE: &str = "Pack.Show.S01.720p.WEB-DL.H264-GRP";
@@ -4021,6 +4113,7 @@ async fn a_titleless_obfuscated_download_matches_and_imports_on_its_recovered_na
     let completed = CompletedDownload {
         output_share: None,
         dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+        content: scryer_domain::DownloadContent::Own,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "sabnzbd".to_string(),

@@ -326,6 +326,10 @@ const ro: LocaleDictionary = {
     "Serverul a refuzat autentificarea la partajarea de rețea.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Serverul nu are nicio partajare de rețea cu acest nume.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Descărcarea finalizată se află într-un folder pe care îl pot folosi și alte descărcări, iar clientul de descărcare nu poate indica fișierele care îi aparțin.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Clientul de descărcare nu a indicat încă fișierele care aparțin acestei descărcări.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Descărcarea finalizată nu a putut fi citită.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

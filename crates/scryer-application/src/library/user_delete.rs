@@ -959,6 +959,42 @@ impl AppUseCase {
             .map(|(preview, _)| preview)
     }
 
+    /// The preview of removing one reported media file, judged like the
+    /// single-file delete: a library link in the title's folder is removed as
+    /// the link, wherever the file it names is.
+    pub(crate) async fn preview_delete_reported_media_file(
+        &self,
+        actor: &User,
+        file_id: &str,
+    ) -> AppResult<DeletePreview> {
+        let (mut preview, _) = self
+            .media_file_preview_with_context(actor, file_id, MediaFileDeleteOrigin::SingleFile)
+            .await?;
+        preview.linked_film = self.linked_film_file_preview(actor, file_id, true).await?;
+        Ok(preview)
+    }
+
+    /// Check a confirmation of [`Self::preview_delete_reported_media_file`]
+    /// without removing anything.
+    pub(crate) async fn validate_delete_reported_media_file(
+        &self,
+        file_id: &str,
+        preview_fingerprint: &str,
+    ) -> AppResult<()> {
+        let context = self
+            .resolve_media_file_delete_context(file_id, MediaFileDeleteOrigin::SingleFile, None)
+            .await?;
+        self.validate_delete_context(
+            context,
+            preview_fingerprint,
+            DeleteConfirmationAuthority::Human {
+                typed_confirmation: None,
+            },
+        )
+        .await
+        .map(|_| ())
+    }
+
     /// The preview the single-file delete dialog confirms with a
     /// [`MediaFileDisposal`]: [`Self::preview_delete_media_file_unpaired`],
     /// with the paired-film part when `linked_film_other_previews` is set
@@ -1943,7 +1979,7 @@ impl AppUseCase {
                 &confirmation.preview_fingerprint,
             );
         let context = self
-            .resolve_media_file_delete_context(&file.id, MediaFileDeleteOrigin::User, None)
+            .resolve_media_file_delete_context(&file.id, MediaFileDeleteOrigin::SingleFile, None)
             .await?;
         let manifest = self
             .validate_delete_context(
@@ -1967,7 +2003,11 @@ impl AppUseCase {
         if context.title_id != issue.title_id
             || context.file_path != file.file_path
             || !manifest.entries.iter().any(|entry| {
-                entry.path == path && matches!(entry.delete_kind, DeletePathKind::File)
+                entry.path == path
+                    && matches!(
+                        entry.delete_kind,
+                        DeletePathKind::File | DeletePathKind::Symlink
+                    )
             })
         {
             return Err(changed());
@@ -1984,7 +2024,8 @@ impl AppUseCase {
             return Err(Self::recycle_bin_changed_refusal());
         }
         crate::fs_safety::refuse_uncounted_links(&path).await?;
-        let (version, mark) = crate::location::resolution::regular_file_snapshot(&path).await?;
+        let mark = crate::location::resolution::media_entry_mark(&path).await?;
+        let version = crate::location::resolution::file_version_read(&path, &mark).await?;
         if !cfg!(unix) {
             // The persisted non-Unix version does not identify a file after a move.
             return Err(AppError::validation_refused(
@@ -2012,7 +2053,13 @@ impl AppUseCase {
         if !crate::location::resolution::version_still_holds(&version, &issue.file_version) {
             return Err(changed());
         }
-        crate::location::title_folder_recovery::inspect_path(&path, false).await?;
+        // A link is removed as the link it is, so only its folders must not
+        // be links.
+        let inspected = match path.parent() {
+            Some(folder) if mark.kind() == Some(crate::disk::EntryKind::Symlink) => folder,
+            _ => path.as_path(),
+        };
+        crate::location::title_folder_recovery::inspect_path(inspected, false).await?;
         if permanent {
             let receipt =
                 MediaIssueRemovalReceipt::Permanent(crate::recycle_bin::MediaIssueDeleteReceipt {
@@ -2050,7 +2097,7 @@ impl AppUseCase {
                 receipt.media_row =
                     Some(crate::recycle_bin::RecycledMediaRowSnapshot::from_media_file(file));
                 let prepared =
-                    crate::recycle_bin::prepare_conflict_recycle(&config, &path, receipt).await?;
+                    crate::recycle_bin::prepare_reviewed_recycle(&config, &path, receipt).await?;
                 self.store_media_issue_recycle_receipt(
                     &issue.id,
                     &MediaIssueRemovalReceipt::Recycle(
