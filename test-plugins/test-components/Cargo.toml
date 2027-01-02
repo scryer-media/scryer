@@ -9,7 +9,7 @@ publish = false
 [dependencies]
 scryer-plugin-sdk = { path = "../../crates/scryer-plugin-sdk" }
 serde_json = "1"
-wit-bindgen = { version = "0.63", features = ["async"] }
+wit-bindgen = { version = "0.64", features = ["async"] }
 
 [[example]]
 name = "archive"

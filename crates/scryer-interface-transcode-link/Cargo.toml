@@ -13,10 +13,10 @@ h2 = "0.4"
 http = "1"
 scryer-application = { path = "../scryer-application" }
 # The worker link and its command types, not yet released: pinned to a commit.
-scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "25054af1663e988edfc8e45d8ed8321ea3aa3604" }
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "25054af1663e988edfc8e45d8ed8321ea3aa3604" }
+scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "5841b38247c66da6cfde4cb58dad5f37e207aa40" }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "5841b38247c66da6cfde4cb58dad5f37e207aa40" }
 tokio = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "25054af1663e988edfc8e45d8ed8321ea3aa3604", features = ["test-support"] }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "5841b38247c66da6cfde4cb58dad5f37e207aa40", features = ["test-support"] }

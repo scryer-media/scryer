@@ -11,7 +11,7 @@ publish = false
 
 [dependencies]
 scryer-codec = { path = "../../crates/scryer-codec" }
-quick-xml = "0.42.0"
+quick-xml = "0.43.0"
 sonic-rs = "0.5.12"
 serde = { version = "1.0", features = ["derive"] }
 
