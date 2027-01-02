@@ -5482,8 +5482,9 @@ const LIFECYCLE_SEQUENCE_FIELDS = `
 
 /// Candidates, soonest due first. The server returns none while lifecycle
 /// is switched off for the instance.
-export const lifecycleCandidatesQuery = `query LifecycleCandidates($ruleSetId: ID, $states: [LifecycleCandidateState!], $libraryId: ID, $limit: Int) {
-  lifecycleCandidates(ruleSetId: $ruleSetId, states: $states, libraryId: $libraryId, limit: $limit) {
+export const lifecycleCandidatesQuery = `query LifecycleCandidates($ruleSetId: ID, $states: [LifecycleCandidateState!], $libraryId: ID, $limit: Int, $offset: Int) {
+  lifecycleCandidateCount(ruleSetId: $ruleSetId, states: $states, libraryId: $libraryId)
+  lifecycleCandidates(ruleSetId: $ruleSetId, states: $states, libraryId: $libraryId, limit: $limit, offset: $offset) {
     id
     ruleSetId
     ruleName

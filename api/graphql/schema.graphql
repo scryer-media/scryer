@@ -39713,10 +39713,41 @@ type QueryRoot {
 		"""
 		ruleStates: [LifecycleRuleState!],
 		"""
-		Maximum number of candidates to return; defaults to 50, at most 200.
+		Maximum number of candidates to return; defaults to 50, at most 200, or at most 100 when `actionSequence` or `sequenceSteps` is selected.
 		"""
-		limit: Int
+		limit: Int,
+		"""
+		How many candidates to skip, for the pages after the first.
+		"""
+		offset: Int
 	): [LifecycleCandidate!]!
+	"""
+	Count the lifecycle candidates the same filters list across every page of `lifecycleCandidates`; requires system-settings management permission.
+	
+	Zero while lifecycle is switched off for the instance.
+	"""
+	lifecycleCandidateCount(
+		"""
+		Count candidates of this rule set only.
+		"""
+		ruleSetId: ID,
+		"""
+		Count candidates in these lifecycle states only.
+		"""
+		states: [LifecycleCandidateState!],
+		"""
+		Count candidates whose subject belongs to this library only.
+		"""
+		libraryId: ID,
+		"""
+		Count candidates whose decided actions include at least one of these heads, as their `actions.heads` reports them; a season or episode head matches only a season or episode subject that decided the title head it narrows. A candidate recorded without decided actions matches none. Null or empty applies no action filter.
+		"""
+		actions: [LifecycleActionHead!],
+		"""
+		Count candidates of rules currently in one of these states, as the rule list reports them. Null or empty applies no rule-state filter.
+		"""
+		ruleStates: [LifecycleRuleState!]
+	): Int!
 	"""
 	List recorded lifecycle evaluation runs, newest first.
 	

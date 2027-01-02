@@ -549,6 +549,8 @@ pub struct LifecycleCandidateFilter {
     pub skip_sequence_projection: bool,
 
     pub limit: Option<usize>,
+    /// How many matching candidates to skip, for the pages after the first.
+    pub offset: usize,
 }
 
 /// Answer to a manual run request.
@@ -945,15 +947,7 @@ impl AppUseCase {
             (rule_sets, None)
         } else {
             let details = self.list_lifecycle_rule_set_details(actor).await?;
-            let ids = details
-                .iter()
-                .filter(|detail| {
-                    filter
-                        .rule_states
-                        .contains(&crate::lifecycle_rules::lifecycle_rule_state(detail))
-                })
-                .map(|detail| detail.rule_set.id.clone())
-                .collect::<Vec<_>>();
+            let ids = rule_set_ids_in_states(&details, &filter.rule_states);
             let rule_sets = details.into_iter().map(|detail| detail.rule_set).collect();
             (rule_sets, Some(ids))
         };
@@ -973,6 +967,7 @@ impl AppUseCase {
                 library_id: filter.library_id.clone(),
                 action_heads: filter.action_heads.clone(),
                 limit: filter.limit,
+                offset: filter.offset,
             })
             .await?;
 
@@ -1030,6 +1025,39 @@ impl AppUseCase {
             .collect())
     }
 
+    /// How many candidates [`Self::list_lifecycle_candidates`] would return for
+    /// `filter` across all of its pages. The `result_display` gate counts none.
+    pub async fn count_lifecycle_candidates(
+        &self,
+        actor: &User,
+        filter: LifecycleCandidateFilter,
+    ) -> AppResult<u64> {
+        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
+            .await?;
+        if !self.load_lifecycle_gates().await?.result_display_enabled {
+            return Ok(0);
+        }
+        let rule_set_ids = if filter.rule_states.is_empty() {
+            None
+        } else {
+            let details = self.list_lifecycle_rule_set_details(actor).await?;
+            Some(rule_set_ids_in_states(&details, &filter.rule_states))
+        };
+        self.services
+            .customization
+            .lifecycle_evaluation
+            .count_candidates(&LifecycleCandidateQuery {
+                rule_set_id: filter.rule_set_id,
+                rule_set_ids,
+                states: filter.states,
+                library_id: filter.library_id,
+                action_heads: filter.action_heads,
+                limit: None,
+                offset: 0,
+            })
+            .await
+    }
+
     /// Evaluation runs carry counts and timing, never subjects, so they are not
     /// hidden by the result-display gate: they are how an operator sees that
     /// evaluation is working at all.
@@ -1066,6 +1094,19 @@ impl AppUseCase {
             .map(|title| (title.id, title.name))
             .collect())
     }
+}
+
+/// The ids of the rule sets whose state, as the rule list reports it, is one
+/// of `states`.
+fn rule_set_ids_in_states(
+    details: &[crate::lifecycle_rules::LifecycleRuleSetDetail],
+    states: &[scryer_domain::LifecycleRuleState],
+) -> Vec<String> {
+    details
+        .iter()
+        .filter(|detail| states.contains(&crate::lifecycle_rules::lifecycle_rule_state(detail)))
+        .map(|detail| detail.rule_set.id.clone())
+        .collect()
 }
 
 /// A subject whose title is gone renders as its stored id rather than blank.

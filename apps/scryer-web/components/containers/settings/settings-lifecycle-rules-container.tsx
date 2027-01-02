@@ -15,10 +15,8 @@ import {
 } from "react";
 import { useClient } from "urql";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
-import {
-  LIFECYCLE_CANDIDATE_LIMIT,
-  useLifecycleRuleState,
-} from "@/components/containers/settings/use-lifecycle-rule-state";
+import { useLifecycleCandidates } from "@/components/containers/settings/use-lifecycle-candidates";
+import { useLifecycleRuleState } from "@/components/containers/settings/use-lifecycle-rule-state";
 import type { LifecycleRulesSection } from "@/components/root/types";
 import {
   LifecycleCandidatesPanel,
@@ -92,7 +90,6 @@ import {
 import {
   librariesQuery,
   lifecycleActionRunsQuery,
-  lifecycleCandidatesQuery,
   lifecycleEvaluationRunsQuery,
   lifecycleExclusionsQuery,
   lifecycleInstanceGatesQuery,
@@ -197,15 +194,25 @@ export function SettingsLifecycleRulesContainer({
   );
   const [pendingUnpause, setPendingUnpause] = useState(false);
 
-  const [candidates, setCandidates] = useState<LifecycleCandidate[]>([]);
-  const [candidatesLoading, setCandidatesLoading] = useState(false);
-  const [candidatesError, setCandidatesError] = useState<string | null>(null);
   const [candidateRuleFilter, setCandidateRuleFilter] =
     useState(LIFECYCLE_FILTER_ALL);
   const [candidateStateFilter, setCandidateStateFilter] =
     useState(LIFECYCLE_FILTER_ALL);
   const [candidateLibraryFilter, setCandidateLibraryFilter] =
     useState(LIFECYCLE_FILTER_ALL);
+  const {
+    candidates,
+    candidatesTotal,
+    hasMoreCandidates,
+    candidatesLoading,
+    candidatesError,
+    refreshCandidates,
+    loadMoreCandidates,
+  } = useLifecycleCandidates({
+    ruleFilter: candidateRuleFilter,
+    stateFilter: candidateStateFilter,
+    libraryFilter: candidateLibraryFilter,
+  });
 
   const [evaluationRuns, setEvaluationRuns] = useState<
     LifecycleEvaluationRun[]
@@ -605,42 +612,6 @@ export function SettingsLifecycleRulesContainer({
       setGatesLocked(true);
     }
   }, [client]);
-
-  const refreshCandidates = useCallback(async () => {
-    setCandidatesLoading(true);
-    setCandidatesError(null);
-    try {
-      const { data, error } = await client
-        .query(
-          lifecycleCandidatesQuery,
-          {
-            ruleSetId: lifecycleFilterArgument(candidateRuleFilter),
-            states: lifecycleFilterArgument(candidateStateFilter)
-              ? [candidateStateFilter]
-              : undefined,
-            libraryId: lifecycleFilterArgument(candidateLibraryFilter),
-            limit: LIFECYCLE_CANDIDATE_LIMIT,
-          },
-          { requestPolicy: "network-only" },
-        )
-        .toPromise();
-      if (error) throw error;
-      setCandidates((data?.lifecycleCandidates as LifecycleCandidate[]) ?? []);
-    } catch (error) {
-      setCandidates([]);
-      setCandidatesError(
-        userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
-      );
-    } finally {
-      setCandidatesLoading(false);
-    }
-  }, [
-    candidateLibraryFilter,
-    candidateRuleFilter,
-    candidateStateFilter,
-    client,
-    t,
-  ]);
 
   const refreshRuns = useCallback(async () => {
     setRunsLoading(true);
@@ -1236,6 +1207,9 @@ export function SettingsLifecycleRulesContainer({
             <>
               <LifecycleCandidatesPanel
                 candidates={candidates}
+                candidatesTotal={candidatesTotal}
+                hasMoreCandidates={hasMoreCandidates}
+                loadMoreCandidates={() => void loadMoreCandidates()}
                 candidatesLoading={candidatesLoading}
                 candidatesError={candidatesError}
                 ruleSetRecords={ruleSetRecords}

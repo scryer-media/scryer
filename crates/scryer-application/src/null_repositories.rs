@@ -2369,6 +2369,12 @@ impl crate::ports::LifecycleCandidateRepository for NullLifecycleEvaluationRepos
     ) -> AppResult<Vec<scryer_domain::LifecycleCandidate>> {
         Ok(vec![])
     }
+    async fn count_candidates(
+        &self,
+        _query: &crate::ports::LifecycleCandidateQuery,
+    ) -> AppResult<u64> {
+        Ok(0)
+    }
     async fn max_subject_match_generation(
         &self,
         _rule_set_id: &str,

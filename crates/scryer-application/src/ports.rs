@@ -15612,6 +15612,9 @@ pub struct LifecycleCandidateQuery {
     /// judges it. A candidate without decided actions matches none.
     pub action_heads: Vec<scryer_rules::lifecycle_actions::LifecycleActionHead>,
     pub limit: Option<usize>,
+    /// How many matching candidates to skip, soonest due first. Applied only
+    /// together with `limit`.
+    pub offset: usize,
 }
 
 /// One repeat match to record, as [`LifecycleCandidateRepository::record_candidate_match`]
@@ -15663,6 +15666,9 @@ pub trait LifecycleCandidateRepository: Send + Sync {
         &self,
         query: &LifecycleCandidateQuery,
     ) -> AppResult<Vec<scryer_domain::LifecycleCandidate>>;
+
+    /// How many candidates `query` matches, whatever its `limit` and `offset`.
+    async fn count_candidates(&self, query: &LifecycleCandidateQuery) -> AppResult<u64>;
 
     async fn max_subject_match_generation(
         &self,

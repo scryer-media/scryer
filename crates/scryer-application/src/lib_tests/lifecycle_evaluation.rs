@@ -404,9 +404,18 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
                 .then_with(|| left.id.cmp(&right.id))
         });
         if let Some(limit) = query.limit {
-            rows.truncate(limit);
+            rows = rows.into_iter().skip(query.offset).take(limit).collect();
         }
         Ok(rows)
+    }
+
+    async fn count_candidates(&self, query: &LifecycleCandidateQuery) -> AppResult<u64> {
+        let every_match = LifecycleCandidateQuery {
+            limit: None,
+            offset: 0,
+            ..query.clone()
+        };
+        Ok(self.list_candidates(&every_match).await?.len() as u64)
     }
 
     async fn max_subject_match_generation(

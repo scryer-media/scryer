@@ -7,9 +7,9 @@ use crate::workflow::stores::WorkflowOperationStore;
 use scryer_application::lifecycle_rules::{DecidedActionHead, DecidedActions};
 use scryer_application::{
     JobKey, JobRunRecord, JobRunRepository, JobRunStatus, JobTriggerSource,
-    LifecycleActionRunRepository, LifecycleActionStepRepository, LifecycleCandidateQuery,
-    LifecycleCandidateRepository, LifecycleEvaluationRunRepository, LifecycleExclusionRepository,
-    LifecycleRuleSetRepository, LifecycleSearchJobRunCreation,
+    LifecycleActionRunRepository, LifecycleActionStepCandidateKey, LifecycleActionStepRepository,
+    LifecycleCandidateQuery, LifecycleCandidateRepository, LifecycleEvaluationRunRepository,
+    LifecycleExclusionRepository, LifecycleRuleSetRepository, LifecycleSearchJobRunCreation,
     LifecycleSequenceCompletionRepository,
 };
 use scryer_domain::{
@@ -1223,7 +1223,100 @@ async fn listing_filters_by_rule_state_and_library_and_counts_by_state() {
     let _ = std::fs::remove_file(db);
 }
 
-/// A candidate due `days` from now with these stored decided actions.
+#[tokio::test]
+async fn every_page_of_a_long_listing_loads_with_its_step_progress_and_one_total() {
+    let (services, db) = temp_services("scryer_lifecycle_candidate_pages").await;
+    let store = evaluation_store(&services);
+    seed_rule_set(&services, "rule-a").await;
+    seed_rule_set(&services, "rule-b").await;
+    let due_at = Utc::now();
+    for index in 0..202 {
+        store
+            .create_candidate(&LifecycleCandidate {
+                due_at,
+                ..candidate(
+                    &format!("cand-{index:03}"),
+                    "rule-a",
+                    &format!("title-{index:03}"),
+                    1,
+                )
+            })
+            .await
+            .expect("create");
+    }
+    store
+        .create_candidate(&candidate("other", "rule-b", "title-000", 1))
+        .await
+        .expect("create");
+
+    let query = LifecycleCandidateQuery {
+        rule_set_id: Some("rule-a".to_string()),
+        states: vec![LifecycleCandidateState::Observing],
+        limit: Some(100),
+        ..Default::default()
+    };
+    let mut seen = Vec::new();
+    for (offset, expected) in [(0, 100), (100, 100), (200, 2), (300, 0)] {
+        let page = store
+            .list_candidates(&LifecycleCandidateQuery {
+                offset,
+                ..query.clone()
+            })
+            .await
+            .expect("page");
+        assert_eq!(page.len(), expected, "page at {offset}");
+        let keys: Vec<_> = page
+            .iter()
+            .map(|row| LifecycleActionStepCandidateKey {
+                candidate_id: row.id.clone(),
+                match_generation: row.match_generation,
+                revision_number: row.revision_number,
+            })
+            .collect();
+        store
+            .list_action_steps_for_candidates(&keys)
+            .await
+            .expect("step progress for one page");
+        seen.extend(page.into_iter().map(|row| row.id));
+    }
+    let expected: Vec<String> = (0..202).map(|index| format!("cand-{index:03}")).collect();
+    assert_eq!(seen, expected);
+
+    // The count ignores the page and honours the filters.
+    let count = |query: LifecycleCandidateQuery| {
+        let store = store.clone();
+        async move { store.count_candidates(&query).await.expect("count") }
+    };
+    assert_eq!(
+        count(LifecycleCandidateQuery {
+            offset: 200,
+            ..query.clone()
+        })
+        .await,
+        202
+    );
+    assert_eq!(count(LifecycleCandidateQuery::default()).await, 203);
+    assert_eq!(
+        count(LifecycleCandidateQuery {
+            rule_set_ids: Some(Vec::new()),
+            ..Default::default()
+        })
+        .await,
+        0
+    );
+    assert_eq!(
+        count(LifecycleCandidateQuery {
+            states: vec![LifecycleCandidateState::Canceled],
+            ..Default::default()
+        })
+        .await,
+        0
+    );
+
+    let _ = std::fs::remove_file(db);
+}
+
+/// A candidate `due` days from now with these stored decided actions.
 fn decided_candidate(
     id: &str,
     rule_set_id: &str,

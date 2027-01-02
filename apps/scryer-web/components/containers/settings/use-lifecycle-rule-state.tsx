@@ -19,7 +19,7 @@ import {
   setLifecycleRuleStateVariables,
 } from "@/lib/utils/lifecycle-rule-sets";
 
-export const LIFECYCLE_CANDIDATE_LIMIT = 200;
+const LIFECYCLE_CANDIDATE_LIMIT = 200;
 
 /// Enabling a destructive rule in flight. The count is the number the dialog actually
 /// showed, and the same number it sends as the acknowledgement, so the server's
