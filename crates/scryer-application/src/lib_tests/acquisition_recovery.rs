@@ -18081,6 +18081,140 @@ async fn a_yielded_title_goes_to_the_queued_operator_before_the_next_cycle() {
     );
 }
 
+/// The season pack the gated fixture's indexer offers for its first season.
+const FIRST_SEASON_PACK: &str = "Series.Pack.Scope.S01.1080p.WEB-DL-PACK";
+
+/// Two seasons of missing episodes and an indexer whose queries wait at a gate.
+async fn seed_gated_two_season_fixture() -> (
+    AppUseCase,
+    Title,
+    Arc<TrackingIndexerClient>,
+    Arc<tokio::sync::Semaphore>,
+    Arc<StubDownloadClient>,
+) {
+    let gate = Arc::new(tokio::sync::Semaphore::new(0));
+    let indexer = Arc::new(TrackingIndexerClient {
+        search_gate: Some(gate.clone()),
+        ..TrackingIndexerClient::default()
+            .with_title_pack_titles(["Unrelated.Series.S01-S02.1080p.WEB-DL".to_string()])
+            .with_season_pack_titles([FIRST_SEASON_PACK.to_string()])
+    });
+    let download_client = Arc::new(StubDownloadClient::default().with_unique_job_ids());
+    let (app, title, indexer, _) =
+        seed_series_scope_fixture(indexer, &[1, 2], download_client.clone(), 2, 2).await;
+    (app, title, indexer, gate, download_client)
+}
+
+/// Answers gated queries until the second season's pack query waits at the
+/// gate, so the first season's pack is already a proposal.
+async fn answer_queries_until_the_second_season_is_searched(
+    indexer: &TrackingIndexerClient,
+    gate: &tokio::sync::Semaphore,
+) {
+    let mut answered = 0;
+    loop {
+        // The client records a query before it announces it, and an
+        // announcement nobody waits for yet is kept, so none is missed here.
+        indexer.search_started.notified().await;
+        let searches = indexer.searches.lock().await;
+        assert!(
+            searches.iter().all(|search| search.episode.is_none()),
+            "pack queries come before every episode query"
+        );
+        if searches.iter().any(|search| search.season == Some(2)) {
+            return;
+        }
+        gate.add_permits(searches.len() - answered);
+        answered = searches.len();
+    }
+}
+
+/// Handing the title to an operator ends the background walk's searching, not
+/// the season packs it has already found: their queries count as coverage, so
+/// the next cycle would not find them again.
+#[tokio::test]
+async fn a_background_walk_that_yields_still_submits_what_it_found() {
+    let (app, title, indexer, gate, download_client) = seed_gated_two_season_fixture().await;
+    let walk = tokio::spawn({
+        let app = app.clone();
+        async move { app.run_background_acquisition_cycle_once().await }
+    });
+    within_deadline(
+        "the second season's pack query",
+        answer_queries_until_the_second_season_is_searched(&indexer, &gate),
+    )
+    .await;
+    assert!(
+        download_client
+            .submitted_release_titles
+            .lock()
+            .await
+            .is_empty(),
+        "season packs are only submitted at the end of the walk"
+    );
+
+    let operator_guard = within_deadline(
+        "the title to be handed over",
+        app.runtime.acquisition.title_walk_locks.acquire(&title.id),
+    )
+    .await;
+    assert_eq!(
+        *download_client.submitted_release_titles.lock().await,
+        vec![FIRST_SEASON_PACK],
+        "the pack found before the hand-over is submitted before the operator's turn"
+    );
+    drop(operator_guard);
+    gate.add_permits(1_000);
+    within_deadline("the background cycle to end", walk)
+        .await
+        .expect("walk task");
+}
+
+/// The other side of the same rule: an operator who cancels their own search
+/// gets no season pack it had found.
+#[tokio::test]
+async fn a_cancelled_interactive_walk_submits_no_pack_it_found() {
+    let (app, title, indexer, gate, download_client) = seed_gated_two_season_fixture().await;
+    let cancellation = tokio_util::sync::CancellationToken::new();
+    let walk = tokio::spawn({
+        let app = app.clone();
+        let title_id = title.id.clone();
+        let cancellation = cancellation.clone();
+        async move {
+            crate::acquisition::workflow::run_interactive_title_acquisition_walk(
+                &app,
+                &title_id,
+                None,
+                None,
+                cancellation,
+                |_| {},
+            )
+            .await
+        }
+    });
+    within_deadline(
+        "the second season's pack query",
+        answer_queries_until_the_second_season_is_searched(&indexer, &gate),
+    )
+    .await;
+
+    cancellation.cancel();
+    let stats = within_deadline("the cancelled walk to end", walk)
+        .await
+        .expect("walk task")
+        .expect("cancelled walk finishes cleanly");
+    assert_eq!(stats.proposals, 1, "the first season's pack had been found");
+    assert_eq!(stats.committed, 0);
+    assert_eq!(stats.set_aside, 1);
+    assert!(
+        download_client
+            .submitted_release_titles
+            .lock()
+            .await
+            .is_empty()
+    );
+}
+
 /// A cancelled job stops the walk between work items instead of running the
 /// whole title out.
 #[tokio::test]
