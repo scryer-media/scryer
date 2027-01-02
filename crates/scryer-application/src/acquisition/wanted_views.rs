@@ -2447,6 +2447,22 @@ impl AppUseCase {
                     "That wanted item belongs to another title.",
                 ));
             }
+            // An episode the series' order has no number for cannot be searched;
+            // say so before a job starts.
+            if let SubmissionScope::Episode { episode_id } = &scope {
+                let episode = self
+                    .services
+                    .catalog
+                    .shows
+                    .get_episode_by_id(episode_id)
+                    .await?;
+                if episode.is_some_and(|episode| episode.is_outside_episode_order()) {
+                    return Err(AppError::validation_refused(
+                        crate::CatalogReason::EpisodeMissingEpisodeNumber,
+                        "episode is missing episode number",
+                    ));
+                }
+            }
             // A scope named without its quality profile searches for the one
             // the request names; a scope that names its own keeps it, and a
             // request naming any other is refused.
