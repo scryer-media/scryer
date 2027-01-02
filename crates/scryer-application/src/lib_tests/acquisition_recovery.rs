@@ -16481,6 +16481,17 @@ fn download_submit_retryability_is_decided_by_type_not_text() {
         &AppError::download_submit_unavailable("client submit unavailable")
     ));
 
+    // A rate-limited artifact fetch is a wait, with or without a named delay.
+    for retry_after in [None, Some(std::time::Duration::from_secs(60))] {
+        assert!(is_download_submit_unavailable_error(
+            &AppError::rate_limited_temporary_unavailable(
+                "The download artifact destination is rate limited.",
+                retry_after,
+                crate::RateLimitCooldownAction::AlreadyRecorded,
+            )
+        ));
+    }
+
     // The former repository message, wrapped renderings, and near-matches are
     // definitive failures.
     let typed_rendering =
@@ -16889,6 +16900,30 @@ async fn auto_search_defers_typed_failover_exhaustion() {
 async fn auto_search_defers_a_gone_source_without_blocklisting() {
     assert_auto_search_submit_decision(StubSubmitError::SourceGone("HTTP 410".to_string()), true)
         .await;
+}
+
+fn rate_limited_artifact() -> StubSubmitError {
+    StubSubmitError::RateLimited("The download artifact destination is rate limited.".to_string())
+}
+
+#[tokio::test]
+async fn auto_search_defers_a_rate_limited_grab_without_blocklisting() {
+    assert_auto_search_submit_decision(rate_limited_artifact(), true).await;
+}
+
+#[tokio::test]
+async fn season_pack_defers_a_rate_limited_grab_without_blocklisting() {
+    assert_season_pack_submit_decision(rate_limited_artifact(), true).await;
+}
+
+#[tokio::test]
+async fn pending_release_defers_a_rate_limited_grab_without_blocklisting() {
+    assert_pending_release_submit_decision(rate_limited_artifact(), true).await;
+}
+
+#[tokio::test]
+async fn rss_defers_a_rate_limited_grab_without_blocklisting() {
+    assert_rss_submit_decision(rate_limited_artifact(), true).await;
 }
 
 #[tokio::test]

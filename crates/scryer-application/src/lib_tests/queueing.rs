@@ -7551,7 +7551,7 @@ async fn assert_queue_existing_title_submit_decision(
         .await
         .expect_err("the submit failure surfaces to the caller");
     assert_eq!(
-        error.is_retryable_download_submit_failure(),
+        crate::acquisition_decision_helpers::is_download_submit_unavailable_error(&error),
         expect_deferred
     );
     assert!(download_submissions.store.lock().await.is_empty());
@@ -7607,6 +7607,17 @@ async fn queue_existing_title_download_defers_typed_failover_exhaustion() {
         StubSubmitError::FailoverExhausted(
             "all prioritized download clients failed to enqueue this release; last client error: client submit unavailable"
                 .to_string(),
+        ),
+        true,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn queue_existing_title_download_defers_a_rate_limited_grab_without_blocklisting() {
+    assert_queue_existing_title_submit_decision(
+        StubSubmitError::RateLimited(
+            "The download artifact destination is rate limited.".to_string(),
         ),
         true,
     )

@@ -3104,6 +3104,8 @@ impl HousekeepingRepository for TrackingHousekeepingRepo {
 #[derive(Clone)]
 pub(super) enum StubSubmitError {
     SubmitUnavailable(String),
+    /// The indexer or the download client answered with a rate limit.
+    RateLimited(String),
     SourceGone(String),
     /// The router exhausted every prioritized client (typed).
     FailoverExhausted(String),
@@ -3124,6 +3126,11 @@ impl StubSubmitError {
     pub(super) fn into_app_error(self) -> AppError {
         match self {
             Self::SubmitUnavailable(message) => AppError::download_submit_unavailable(message),
+            Self::RateLimited(message) => AppError::rate_limited_temporary_unavailable(
+                message,
+                Some(std::time::Duration::from_secs(3600)),
+                crate::RateLimitCooldownAction::AlreadyRecorded,
+            ),
             Self::SourceGone(message) => AppError::DownloadSourceGone(message),
             Self::FailoverExhausted(message) => {
                 AppError::download_submit_failover_exhausted(message)

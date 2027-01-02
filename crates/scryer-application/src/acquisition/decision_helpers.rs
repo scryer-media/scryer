@@ -28,7 +28,12 @@ pub(crate) fn extract_grabbed_release_title(raw: Option<&str>) -> Option<String>
 /// typed error wrapped in another error, or any near-match is a definitive
 /// failure, not failover evidence.
 pub(crate) fn is_download_submit_unavailable_error(err: &AppError) -> bool {
-    err.is_retryable_download_submit_failure() || matches!(err, AppError::LocationOperationBusy(_))
+    err.is_retryable_download_submit_failure()
+        || matches!(err, AppError::LocationOperationBusy(_))
+        // A rate limit or a cancelled fetch says when to ask again, nothing about
+        // the release. An indexer's own usage limit keeps its separate handling.
+        || (matches!(err, AppError::TemporaryUnavailable { .. })
+            && !err.is_indexer_monthly_limit_refusal())
 }
 
 #[derive(Clone, Debug)]
