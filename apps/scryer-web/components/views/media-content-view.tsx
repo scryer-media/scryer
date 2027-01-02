@@ -1461,6 +1461,7 @@ function TitleContextPanel({
   );
   const backgroundUrl =
     title.backgroundUrl ?? title.backgroundSourceUrl ?? null;
+  const hasPlaybackLinks = (title.playbackLinks?.length ?? 0) > 0;
   const yearLabel = formatTitleYear(title);
   const statusLabel = localizedTitleStatus(t, title.contentStatus);
   const addedAtLabel =
@@ -1529,7 +1530,7 @@ function TitleContextPanel({
             onClose={onClearSelection}
             leadingAction={titleListDisclosure}
             headerActions={
-              (title.playbackLinks?.length ?? 0) > 0 ? (
+              hasPlaybackLinks ? (
                 <WatchInMediaServerMenu
                   links={title.playbackLinks}
                   showLabel
@@ -1554,7 +1555,14 @@ function TitleContextPanel({
               )}
             </TitleWorkspacePosterFrame>
             <div className="flex w-full min-w-0 flex-1 flex-col sm:w-auto">
-              <h2 className="text-[21px] font-bold leading-[1.1] tracking-normal text-foreground dark:text-white sm:pr-12">
+              <h2
+                className={cn(
+                  "text-[21px] font-bold leading-[1.1] tracking-normal text-foreground dark:text-white",
+                  // The close button leaves the name room beside it; the watch
+                  // button is as wide as its label, so the name starts below.
+                  hasPlaybackLinks ? "sm:mt-7" : "sm:pr-12",
+                )}
+              >
                 {title.name}
                 {yearLabel ? (
                   <span className="font-medium text-[var(--scry-muted3)]">
