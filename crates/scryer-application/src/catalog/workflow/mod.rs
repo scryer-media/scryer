@@ -50,6 +50,7 @@ include!("permissions.rs");
 include!("tests.rs");
 
 mod episode_file_reassign;
+mod episode_order;
 #[cfg(test)]
 pub(crate) use episode_file_reassign::media_file_reassigned_payload;
 mod media_file_profile_move;

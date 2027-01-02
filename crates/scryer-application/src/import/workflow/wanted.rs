@@ -1,24 +1,239 @@
-async fn reused_episode_destination(
-    app: &AppUseCase,
-    title_id: &str,
-    profile_slot: &scryer_domain::ProfileSlot,
-    code: crate::import_checks::ImportCheckCode,
-    destination: &Path,
-) -> AppResult<Option<(String, String)>> {
-    if !code.is_duplicate_file() {
-        return Ok(None);
+/// The library file that already holds what an episode import would place.
+struct PresentEpisodeFile {
+    path: String,
+    media_file_id: String,
+    /// The file's size when this import gave it its release details; `None`
+    /// when it already had them.
+    newly_recorded_size_bytes: Option<i64>,
+}
+
+impl PresentEpisodeFile {
+    fn already_recorded(file: &crate::TitleMediaFile) -> Self {
+        Self {
+            path: file.file_path.clone(),
+            media_file_id: file.id.clone(),
+            newly_recorded_size_bytes: None,
+        }
     }
-    let destination = path_to_stored_string(destination);
-    // Only a file kept for this import's quality profile settles its scope;
-    // another profile's file at the same path never completes it.
-    Ok(app
+}
+
+/// The release whose bytes a library file was found to hold already.
+struct PresentFileRelease<'a> {
+    parsed: &'a crate::ParsedReleaseMetadata,
+    /// The name the release was grabbed under, where the import records it.
+    grabbed_title: Option<&'a str>,
+    announced_size_bytes: Option<i64>,
+    release_listing_json: Option<&'a str>,
+    quality_profile: &'a crate::QualityProfile,
+    episode_ids: &'a [String],
+    size_basis: crate::quality_profile::CoverageSizeBasis,
+    is_filler: bool,
+}
+
+/// Whether nothing on the row says which release the file came from, as on one
+/// the library scan catalogued. The scan names the scene after the library
+/// file, so that name is no evidence of a release.
+fn media_file_lacks_release_details(file: &crate::TitleMediaFile) -> bool {
+    file.acquisition_score.is_none()
+        && file.grabbed_release_title.is_none()
+        && file.indexer_source.is_none()
+        && file.release_listing_json.is_none()
+        && file.arr_file_evidence.is_none()
+        && file.source.is_none()
+}
+
+/// Record the release on a library file proven to hold its bytes, when the
+/// file has no release details yet. Only the catalog row changes: the file,
+/// its role and its links stay as they are. Returns whether the release was
+/// recorded, which happens once per file.
+async fn record_release_of_present_file(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    file: &crate::TitleMediaFile,
+    release: &PresentFileRelease<'_>,
+) -> AppResult<bool> {
+    if !media_file_lacks_release_details(file) {
+        return Ok(false);
+    }
+    let parsed = release.parsed;
+    let mut input = crate::InsertMediaFileInput {
+        title_id: file.title_id.clone(),
+        file_path: file.file_path.clone(),
+        size_bytes: file.size_bytes,
+        profile_slot: file.profile_slot.clone(),
+        announced_size_bytes: crate::canonical_scoring::persisted_announced_size_bytes(
+            file.size_bytes,
+            release.announced_size_bytes,
+        ),
+        quality_label: parsed.quality.clone(),
+        scene_name: Some(parsed.raw_title.clone()),
+        release_group: parsed.release_group.clone(),
+        edition: parsed.edition.clone(),
+        source_type: crate::release_parser::parsed_release_source_type(parsed),
+        resolution: parsed.quality.clone(),
+        video_codec_parsed: parsed.video_codec,
+        audio_codec_parsed: parsed.audio.as_ref().map(ToString::to_string),
+        audio_channels_parsed: parsed.audio_channels.clone(),
+        grabbed_release_title: release.grabbed_title.map(str::to_string),
+        grabbed_at: Some(Utc::now().to_rfc3339()),
+        release_listing_json: release.release_listing_json.map(str::to_string),
+        ..Default::default()
+    };
+
+    // The row as it will read once the release is on it, so the stored score
+    // is the one every later comparison derives.
+    let mut recorded = file.clone();
+    recorded.announced_size_bytes = input.announced_size_bytes.or(recorded.announced_size_bytes);
+    recorded.scene_name.clone_from(&input.scene_name);
+    recorded
+        .grabbed_release_title
+        .clone_from(&input.grabbed_release_title);
+    recorded
+        .release_listing_json
+        .clone_from(&input.release_listing_json);
+    recorded.grabbed_at.clone_from(&input.grabbed_at);
+    recorded.release_group = input.release_group.clone().or(recorded.release_group);
+    recorded.edition = input.edition.clone().or(recorded.edition);
+    recorded.source_type = input.source_type.clone().or(recorded.source_type);
+    recorded.quality_label = recorded.quality_label.or_else(|| input.quality_label.clone());
+    recorded.resolution = recorded.resolution.or_else(|| input.resolution.clone());
+    recorded.video_codec_parsed = recorded.video_codec_parsed.or(input.video_codec_parsed);
+    recorded.audio_codec_parsed = recorded
+        .audio_codec_parsed
+        .or_else(|| input.audio_codec_parsed.clone());
+    recorded.audio_channels_parsed = recorded
+        .audio_channels_parsed
+        .or_else(|| input.audio_channels_parsed.clone());
+    let scoring_context = app
+        .resolve_canonical_scoring_context(title, release.quality_profile)
+        .await
+        .for_profile_slot(file.profile_slot.clone());
+    let view = scoring_context
+        .view(release.size_basis, release.is_filler)
+        .without_rules();
+    let scored = scoring_context.with_rule_batch(|rules| {
+        crate::canonical_scoring::score_media_file_in_batch(
+            &recorded,
+            release.episode_ids,
+            &view,
+            rules,
+        )
+    });
+    input.acquisition_score = Some(scored.total);
+    input.scoring_log = crate::post_download_gate::serialize_post_download_scoring_log(
+        scored
+            .analyzed_decision
+            .as_ref()
+            .unwrap_or(&scored.announced_decision),
+        &[],
+    );
+
+    let written = app
         .services
         .library
         .media_files
-        .get_media_file_summary_by_path(&destination)
+        .attach_release_to_scanned_media_file(&file.id, &input)
+        .await?;
+    if written {
+        tracing::info!(
+            title_id = %title.id,
+            file_id = %file.id,
+            "recorded the grabbed release on the library file that already holds it"
+        );
+    }
+    Ok(written)
+}
+
+/// The library file a duplicate refusal was judged against, with the release
+/// recorded on it when it had none. Only a file kept for this import's title
+/// and quality profile settles its scope; another profile's file at the same
+/// path never completes it.
+async fn present_file_at_destination(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    profile_slot: &scryer_domain::ProfileSlot,
+    code: crate::import_checks::ImportCheckCode,
+    destination: &Path,
+    release: &PresentFileRelease<'_>,
+) -> AppResult<Option<PresentEpisodeFile>> {
+    if !code.is_duplicate_file() {
+        return Ok(None);
+    }
+    let Some(file) = app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_path(&path_to_stored_string(destination))
         .await?
-        .filter(|file| file.title_id == title_id && file.profile_slot == *profile_slot)
-        .map(|file| (destination, file.id)))
+        .filter(|file| file.title_id == title.id && file.profile_slot == *profile_slot)
+    else {
+        return Ok(None);
+    };
+    present_episode_file(app, title, &file, release)
+        .await
+        .map(Some)
+}
+
+/// `file` as the present file of an import, with the release recorded on it
+/// when it had none.
+async fn present_episode_file(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    file: &crate::TitleMediaFile,
+    release: &PresentFileRelease<'_>,
+) -> AppResult<PresentEpisodeFile> {
+    let recorded = record_release_of_present_file(app, title, file, release).await?;
+    Ok(PresentEpisodeFile {
+        newly_recorded_size_bytes: recorded.then_some(file.size_bytes),
+        ..PresentEpisodeFile::already_recorded(file)
+    })
+}
+
+/// Report a film whose release was just recorded on a library file that was
+/// already in place. The file did not move, so there is no placement.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the event carries the import's identity, source and destination"
+)]
+async fn append_present_movie_recorded_event(
+    app: &AppUseCase,
+    actor: &User,
+    title: &scryer_domain::Title,
+    import_id: &str,
+    completed: &CompletedDownload,
+    source_title: Option<&str>,
+    source_video: &Path,
+    present: &PresentEpisodeFile,
+    quality: Option<String>,
+    episode_ids: &[String],
+    profile_slot: &scryer_domain::ProfileSlot,
+) -> AppResult<()> {
+    if present.newly_recorded_size_bytes.is_none() {
+        return Ok(());
+    }
+    app.append_domain_event(new_title_domain_event(
+        actor,
+        title,
+        DomainEventPayload::ImportCompleted(ImportCompletedEventData {
+            title: title_context_snapshot(title),
+            media_updates: vec![created_media_update(present.path.clone())],
+            imported_count: 1,
+            import_id: Some(import_id.to_string()),
+            source_system: Some(completed.client_type.clone()),
+            source_ref: Some(completed.download_client_item_id.clone()),
+            source_title: source_title.map(str::to_string),
+            source_path: Some(path_to_stored_string(source_video)),
+            dest_path: Some(present.path.clone()),
+            quality,
+            episode_ids: episode_ids.to_vec(),
+            size_bytes: present.newly_recorded_size_bytes,
+            upgrade: false,
+            file_placements: Vec::new(),
+            profile_slot: profile_slot.clone(),
+        }),
+    ))
+    .await
+    .map(|_| ())
 }
 
 /// The catalogued file at `destination` that another quality profile of the
@@ -104,6 +319,19 @@ pub(crate) fn expected_runtime_seconds_for_episode_import(
                 .saturating_mul(60)
                 .saturating_mul(episode_count)
         })
+}
+
+fn episode_import_size_basis(
+    title: &scryer_domain::Title,
+    target_episodes: &[scryer_domain::Episode],
+    target_episode_ids: &[String],
+) -> crate::quality_profile::CoverageSizeBasis {
+    crate::acquisition_coverage::episode_span_size_basis(
+        target_episodes,
+        target_episode_ids,
+        title.runtime_minutes,
+    )
+    .or_runtime(title.runtime_minutes)
 }
 
 #[expect(
@@ -343,9 +571,8 @@ async fn execute_resolved_episode_import(
                 reason_code: Some(rejection.recycle_reason.to_string()),
                 skip_reason: rejection.skip_reason,
                 episode_ids: target_episode_ids.clone(),
-                already_present_destination: Some((
-                    prior.file.file_path.clone(),
-                    prior.file.id.clone(),
+                already_present_destination: Some(PresentEpisodeFile::already_recorded(
+                    &prior.file,
                 )),
                 declared_extent: None,
                 source_fault: None,
@@ -415,12 +642,26 @@ async fn execute_resolved_episode_import(
                     .await?,
                 ),
                 episode_ids: target_episode_ids.clone(),
-                already_present_destination: reused_episode_destination(
+                already_present_destination: present_file_at_destination(
                     app,
-                    &title.id,
+                    title,
                     profile_slot,
                     code,
                     &dest_path,
+                    &PresentFileRelease {
+                        parsed: &effective_parsed,
+                        grabbed_title: Some(&effective_parsed.raw_title),
+                        announced_size_bytes,
+                        release_listing_json,
+                        quality_profile,
+                        episode_ids: &target_episode_ids,
+                        size_basis: episode_import_size_basis(
+                            title,
+                            target_episodes,
+                            &target_episode_ids,
+                        ),
+                        is_filler,
+                    },
                 )
                 .await?,
                 declared_extent: None,
@@ -618,12 +859,26 @@ async fn execute_resolved_episode_import(
                 .await?,
             ),
             episode_ids: target_episode_ids.clone(),
-            already_present_destination: reused_episode_destination(
+            already_present_destination: present_file_at_destination(
                 app,
-                &title.id,
+                title,
                 profile_slot,
                 code,
                 &precheck_dest_path,
+                &PresentFileRelease {
+                    parsed: &precheck_parsed,
+                    grabbed_title: None,
+                    announced_size_bytes,
+                    release_listing_json,
+                    quality_profile,
+                    episode_ids: &target_episode_ids,
+                    size_basis: episode_import_size_basis(
+                        title,
+                        target_episodes,
+                        &target_episode_ids,
+                    ),
+                    is_filler,
+                },
             )
             .await?,
             declared_extent: None,
@@ -638,12 +893,8 @@ async fn execute_resolved_episode_import(
     // scored two ways. The grab lane has always used the covered episodes'
     // runtime (`coverage_size_basis`); this is the same derivation, and it
     // carries the member count and per-member runtime a pack is judged by.
-    let scope_size_basis = crate::acquisition_coverage::episode_span_size_basis(
-        target_episodes,
-        &target_episode_ids,
-        title.runtime_minutes,
-    )
-    .or_runtime(title.runtime_minutes);
+    let scope_size_basis =
+        episode_import_size_basis(title, target_episodes, &target_episode_ids);
     let scoring_context = app
         .resolve_canonical_scoring_context(title, quality_profile)
         .await
@@ -897,7 +1148,7 @@ async fn execute_resolved_episode_import(
                     skip_reason: rejection.skip_reason,
                     episode_ids: target_episode_ids.clone(),
                     already_present_destination: covers_every_target
-                        .then(|| (own.media_file.file_path.clone(), own.media_file.id.clone())),
+                        .then(|| PresentEpisodeFile::already_recorded(&own.media_file)),
                     declared_extent: None,
                     source_fault: None,
                 });
@@ -1010,7 +1261,7 @@ async fn execute_resolved_episode_import(
                 episode_ids: target_episode_ids.clone(),
                 already_present_destination: covers_every_target
                     .contains(own.media_file.id.as_str())
-                    .then(|| (own.media_file.file_path.clone(), own.media_file.id.clone())),
+                    .then(|| PresentEpisodeFile::already_recorded(&own.media_file)),
                 declared_extent: None,
                 source_fault: None,
             });
@@ -1052,10 +1303,24 @@ async fn execute_resolved_episode_import(
                     reason_code: Some(rejection.recycle_reason.to_string()),
                     skip_reason: rejection.skip_reason,
                     episode_ids: target_episode_ids.clone(),
-                    already_present_destination: Some((
-                        existing_file.file_path.clone(),
-                        existing_file.id.clone(),
-                    )),
+                    already_present_destination: Some(
+                        present_episode_file(
+                            app,
+                            title,
+                            existing_file,
+                            &PresentFileRelease {
+                                parsed: &announced_parsed,
+                                grabbed_title: None,
+                                announced_size_bytes,
+                                release_listing_json: prepared.release_listing_json.as_deref(),
+                                quality_profile,
+                                episode_ids: &target_episode_ids,
+                                size_basis: scope_size_basis,
+                                is_filler,
+                            },
+                        )
+                        .await?,
+                    ),
                     declared_extent: None,
                     source_fault: None,
                 });

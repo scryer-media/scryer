@@ -10265,7 +10265,7 @@ const ro: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Ordine alternativă",
   "settings.releaseNumberingDvd": "Ordinea DVD",
   "settings.releaseNumberingHelper":
-    "Cum sunt citite numerele episoadelor din numele lansărilor.",
+    "Cum sunt citite numerele episoadelor din numele lansărilor. Cu ordinea alternativă sau ordinea DVD, serialul își afișează și episoadele în acea ordine.",
   "settings.libraryNumberingLabel": "Numerotarea bibliotecii",
   "settings.libraryNumberingOfficial": "Sezoane oficiale",
   "settings.libraryNumberingCommunity": "Sezoanele comunității",
@@ -16524,6 +16524,8 @@ const ro: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Alegerea profilului de calitate nu a putut fi salvată.",
   "qualityProfiles.title.useLibrary": "Folosește setarea bibliotecii",
+  "rename.blocked.episodeOutsideOrder":
+    "Acest fișier conține un episod pentru care ordinea episoadelor serialului nu are un număr, așa că își păstrează numele actual.",
   "rename.blocked.episodeTypeUnknown":
     "Acest fișier conține un episod de un tip pe care această versiune de Scryer nu îl cunoaște, așa că își păstrează numele actual.",
   "rename.blocked.qualityProfileNamesUnavailable":

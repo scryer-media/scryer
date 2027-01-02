@@ -2951,6 +2951,7 @@ fn rename_reason_codes_keep_their_text_and_read_back() {
             "rename_companion_move",
             "quality_profile_names_unavailable",
             "RENAME_EPISODE_TYPE_UNKNOWN",
+            "RENAME_EPISODE_OUTSIDE_ORDER",
             "LIBRARY_RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED",
             "invalid_title_folder_template",
             "no_source_path",

@@ -9,6 +9,7 @@ const RENAME_BLOCKED_REASON_KEYS: Readonly<Record<string, string>> = {
 /** Why a rename plan leaves an item alone. */
 const RENAME_SKIP_REASON_KEYS: Readonly<Record<string, string>> = {
   RENAME_EPISODE_TYPE_UNKNOWN: "rename.blocked.episodeTypeUnknown",
+  RENAME_EPISODE_OUTSIDE_ORDER: "rename.blocked.episodeOutsideOrder",
 };
 
 /**

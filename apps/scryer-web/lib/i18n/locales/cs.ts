@@ -6825,7 +6825,7 @@ const cs: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Alternativní pořadí",
   "settings.releaseNumberingDvd": "Pořadí dle DVD",
   "settings.releaseNumberingHelper":
-    "Jak se čtou čísla epizod v názvech vydání.",
+    "Jak se čtou čísla epizod v názvech vydání. Při alternativním pořadí nebo pořadí dle DVD seriál podle tohoto pořadí uvádí i své epizody.",
   "settings.libraryNumberingLabel": "Číslování knihovny",
   "settings.libraryNumberingOfficial": "Oficiální řady",
   "settings.libraryNumberingCommunity": "Komunitní řady",
@@ -16006,6 +16006,8 @@ const cs: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Volbu profilu kvality se nepodařilo uložit.",
   "qualityProfiles.title.useLibrary": "Použít nastavení knihovny",
+  "rename.blocked.episodeOutsideOrder":
+    "Tento soubor obsahuje epizodu, pro kterou pořadí epizod seriálu nemá číslo, takže si ponechá současný název.",
   "rename.blocked.episodeTypeUnknown":
     "Tento soubor obsahuje epizodu typu, který tato verze Scryeru nezná, takže si ponechá současný název.",
   "rename.blocked.qualityProfileNamesUnavailable":

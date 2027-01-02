@@ -360,6 +360,7 @@ impl AppUseCase {
             for episode in &episodes {
                 if !episode.monitored
                     || !episode.episode_type.is_known()
+                    || episode.is_outside_episode_order()
                     || episodes_with_files.contains(&episode.id)
                 {
                     continue;

@@ -10028,7 +10028,7 @@ const ja: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "代替の順序",
   "settings.releaseNumberingDvd": "DVD の順序",
   "settings.releaseNumberingHelper":
-    "リリース名のエピソード番号の読み取り方です。",
+    "リリース名のエピソード番号の読み取り方です。代替の順序または DVD の順序では、シリーズのエピソード一覧もその順序になります。",
   "settings.libraryNumberingLabel": "ライブラリの番号付け",
   "settings.libraryNumberingOfficial": "公式のシーズン",
   "settings.libraryNumberingCommunity": "コミュニティのシーズン",
@@ -16202,6 +16202,8 @@ const ja: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "品質プロファイルの選択を保存できませんでした。",
   "qualityProfiles.title.useLibrary": "ライブラリの設定を使用",
+  "rename.blocked.episodeOutsideOrder":
+    "このファイルには、シリーズのエピソード順に番号がないエピソードが含まれているため、現在の名前のままです。",
   "rename.blocked.episodeTypeUnknown":
     "このファイルには、このバージョンの Scryer が認識できない種類のエピソードが含まれているため、現在の名前のままです。",
   "rename.blocked.qualityProfileNamesUnavailable":

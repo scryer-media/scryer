@@ -10050,7 +10050,7 @@ const fi: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Vaihtoehtoinen järjestys",
   "settings.releaseNumberingDvd": "DVD-järjestys",
   "settings.releaseNumberingHelper":
-    "Miten julkaisujen nimissä olevat jaksonumerot luetaan.",
+    "Miten julkaisujen nimissä olevat jaksonumerot luetaan. Vaihtoehtoista tai DVD-järjestystä käytettäessä myös sarjan jaksot luetellaan siinä järjestyksessä.",
   "settings.libraryNumberingLabel": "Kirjaston numerointi",
   "settings.libraryNumberingOfficial": "Viralliset kaudet",
   "settings.libraryNumberingCommunity": "Yhteisön kaudet",
@@ -16156,6 +16156,8 @@ const fi: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Laatuprofiilin valintaa ei voitu tallentaa.",
   "qualityProfiles.title.useLibrary": "Käytä kirjaston asetusta",
+  "rename.blocked.episodeOutsideOrder":
+    "Tämä tiedosto sisältää jakson, jolla ei ole numeroa sarjan jaksojärjestyksessä, joten se säilyttää nykyisen nimensä.",
   "rename.blocked.episodeTypeUnknown":
     "Tämä tiedosto sisältää jakson, jonka tyyppiä tämä Scryer-versio ei tunne, joten se säilyttää nykyisen nimensä.",
   "rename.blocked.qualityProfileNamesUnavailable":

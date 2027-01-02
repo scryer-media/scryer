@@ -10111,7 +10111,7 @@ const de: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Alternative Reihenfolge",
   "settings.releaseNumberingDvd": "DVD-Reihenfolge",
   "settings.releaseNumberingHelper":
-    "Wie Folgennummern in Release-Namen gelesen werden.",
+    "Wie Folgennummern in Release-Namen gelesen werden. Bei alternativer Reihenfolge oder DVD-Reihenfolge listet die Serie auch ihre Folgen in dieser Reihenfolge auf.",
   "settings.libraryNumberingLabel": "Bibliotheksnummerierung",
   "settings.libraryNumberingOfficial": "Offizielle Staffeln",
   "settings.libraryNumberingCommunity": "Community-Staffeln",
@@ -16418,6 +16418,8 @@ const de: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Die Wahl des Qualitätsprofils konnte nicht gespeichert werden.",
   "qualityProfiles.title.useLibrary": "Bibliothekseinstellung verwenden",
+  "rename.blocked.episodeOutsideOrder":
+    "Diese Datei enthält eine Folge, für die es in der Folgenreihenfolge der Serie keine Nummer gibt, daher behält sie ihren aktuellen Namen.",
   "rename.blocked.episodeTypeUnknown":
     "Diese Datei enthält eine Folge eines Typs, den diese Scryer-Version nicht kennt, daher behält sie ihren aktuellen Namen.",
   "rename.blocked.qualityProfileNamesUnavailable":

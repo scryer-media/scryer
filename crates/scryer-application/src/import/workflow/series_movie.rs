@@ -2247,6 +2247,24 @@ async fn import_additional_movie_download(
             )
             .await?,
         );
+        let present = present_file_at_destination(
+            app,
+            title,
+            &profile_slot,
+            code,
+            &dest_path,
+            &PresentFileRelease {
+                parsed: parsed,
+                grabbed_title: source_title.as_deref(),
+                announced_size_bytes: release_evidence.announced_size_bytes(),
+                release_listing_json: release_evidence.release_listing_json(),
+                quality_profile: &quality_profile,
+                episode_ids: &linked_episode_ids,
+                size_basis: crate::quality_profile::CoverageSizeBasis::single(title.runtime_minutes),
+                is_filler: false,
+            },
+        )
+        .await?;
         persist_file_import_artifact(
             app,
             import_id,
@@ -2292,6 +2310,22 @@ async fn import_additional_movie_download(
         let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
         app.update_import_status_and_notify(import_id, status, result_json)
             .await?;
+        if let Some(present) = present.as_ref() {
+            append_present_movie_recorded_event(
+                app,
+                actor,
+                title,
+                import_id,
+                completed,
+                source_title.as_deref(),
+                source_video,
+                present,
+                result.quality.clone(),
+                &linked_episode_ids,
+                &profile_slot,
+            )
+            .await?;
+        }
         return Ok(result);
     }
 
@@ -2885,6 +2919,24 @@ async fn import_movie_download(
             )
             .await?,
         );
+        let present = present_file_at_destination(
+            app,
+            title,
+            &profile_slot,
+            code,
+            &dest_path,
+            &PresentFileRelease {
+                parsed: &parsed,
+                grabbed_title: source_title.as_deref(),
+                announced_size_bytes: release_evidence.announced_size_bytes(),
+                release_listing_json: prepared.release_listing_json.as_deref(),
+                quality_profile: &quality_profile,
+                episode_ids: &[],
+                size_basis: scope_size_basis,
+                is_filler: false,
+            },
+        )
+        .await?;
         persist_file_import_artifact(
             app,
             import_id,
@@ -2930,6 +2982,22 @@ async fn import_movie_download(
         let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
         app.update_import_status_and_notify(import_id, status, result_json)
             .await?;
+        if let Some(present) = present.as_ref() {
+            append_present_movie_recorded_event(
+                app,
+                actor,
+                title,
+                import_id,
+                completed,
+                source_title.as_deref(),
+                &source_video,
+                present,
+                result.quality.clone(),
+                &[],
+                &profile_slot,
+            )
+            .await?;
+        }
         return Ok(result);
     }
 
@@ -3100,7 +3168,23 @@ async fn import_movie_download(
     }
     if let crate::upgrade::SupersededSourceIdentity::Identical(existing_file) = superseded_identity
     {
-        return carry_out_import_rejection(
+        let present = present_episode_file(
+            app,
+            title,
+            existing_file,
+            &PresentFileRelease {
+                parsed: &parsed,
+                grabbed_title: source_title.as_deref(),
+                announced_size_bytes: release_evidence.announced_size_bytes(),
+                release_listing_json: prepared.release_listing_json.as_deref(),
+                quality_profile: &quality_profile,
+                episode_ids: &[],
+                size_basis: scope_size_basis,
+                is_filler: false,
+            },
+        )
+        .await?;
+        let result = carry_out_import_rejection(
             app,
             actor,
             title,
@@ -3125,7 +3209,22 @@ async fn import_movie_download(
             },
             started_at,
         )
-        .await;
+        .await?;
+        append_present_movie_recorded_event(
+            app,
+            actor,
+            title,
+            import_id,
+            completed,
+            source_title.as_deref(),
+            &source_video,
+            &present,
+            result.quality.clone(),
+            &[],
+            &profile_slot,
+        )
+        .await?;
+        return Ok(result);
     }
     if let Some(directive) = plan.blocklist_after_import.as_ref() {
         tracing::info!(title_id = %title.id, code = directive.code.code(), "{}", directive.reason);
@@ -4135,7 +4234,23 @@ async fn import_series_movie_download(
     }
     if let crate::upgrade::SupersededSourceIdentity::Identical(existing_file) = superseded_identity
     {
-        return carry_out_import_rejection(
+        let present = present_episode_file(
+            app,
+            title,
+            existing_file,
+            &PresentFileRelease {
+                parsed: &parsed,
+                grabbed_title: source_title.as_deref(),
+                announced_size_bytes: release_evidence.announced_size_bytes(),
+                release_listing_json: prepared.release_listing_json.as_deref(),
+                quality_profile: &quality_profile,
+                episode_ids: &linked_episode_ids,
+                size_basis: scope_size_basis,
+                is_filler: false,
+            },
+        )
+        .await?;
+        let result = carry_out_import_rejection(
             app,
             actor,
             title,
@@ -4160,7 +4275,22 @@ async fn import_series_movie_download(
             },
             started_at,
         )
-        .await;
+        .await?;
+        append_present_movie_recorded_event(
+            app,
+            actor,
+            title,
+            import_id,
+            completed,
+            source_title.as_deref(),
+            &source_video,
+            &present,
+            result.quality.clone(),
+            &linked_episode_ids,
+            &profile_slot,
+        )
+        .await?;
+        return Ok(result);
     }
     if let Some(directive) = plan.blocklist_after_import.as_ref() {
         tracing::info!(title_id = %title.id, code = directive.code.code(), "{}", directive.reason);

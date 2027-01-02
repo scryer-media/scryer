@@ -8940,7 +8940,8 @@ const zh_CN: LocaleDictionary = {
   "settings.releaseNumberingOfficial": "官方顺序",
   "settings.releaseNumberingAlternate": "替换顺序",
   "settings.releaseNumberingDvd": "DVD 顺序",
-  "settings.releaseNumberingHelper": "如何读取发布名称中的集数。",
+  "settings.releaseNumberingHelper":
+    "如何读取发布名称中的集数。选择替换顺序或 DVD 顺序时，剧集也会按该顺序列出各集。",
   "settings.libraryNumberingLabel": "媒体库编号",
   "settings.libraryNumberingOfficial": "官方季别",
   "settings.libraryNumberingCommunity": "社区季别",
@@ -14560,6 +14561,8 @@ const zh_CN: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "已为此作品设置",
   "qualityProfiles.title.saveFailed": "无法保存质量配置文件选择。",
   "qualityProfiles.title.useLibrary": "使用媒体库设置",
+  "rename.blocked.episodeOutsideOrder":
+    "此文件包含在该剧集的剧集顺序中没有编号的一集，因此保留当前名称。",
   "rename.blocked.episodeTypeUnknown":
     "此文件包含此版本的 Scryer 无法识别其类型的剧集，因此保留当前名称。",
   "rename.blocked.qualityProfileNamesUnavailable":

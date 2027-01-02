@@ -14,6 +14,15 @@ test("a file left alone for its episode type says why", () => {
   assert.ok(key in en);
 });
 
+test("a file whose episode has no place in the episode order says why", () => {
+  const key = renamePlanItemReasonKey({
+    writeAction: "skip",
+    reasonCode: "RENAME_EPISODE_OUTSIDE_ORDER",
+  });
+  assert.equal(key, "rename.blocked.episodeOutsideOrder");
+  assert.ok(key in en);
+});
+
 test("a blocked item keeps its copy and every other item stays silent", () => {
   const profiles = "quality_profile_names_unavailable";
   assert.equal(

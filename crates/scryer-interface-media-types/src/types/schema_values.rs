@@ -1116,9 +1116,11 @@ pub enum ReleaseNumberingValue {
     Auto,
     /// Always read releases in the catalog's official numbering.
     Official,
-    /// Trust TVDB's alternate order for this title's releases.
+    /// Trust TVDB's alternate order for this title's releases, and list its
+    /// episodes in that order unless the library follows community numbering.
     Alternate,
-    /// Trust TVDB's DVD order for this title's releases.
+    /// Trust TVDB's DVD order for this title's releases, and list its
+    /// episodes in that order unless the library follows community numbering.
     Dvd,
 }
 

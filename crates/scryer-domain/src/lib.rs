@@ -1401,6 +1401,17 @@ impl NumberingBridgeSource {
         }
     }
 
+    /// The TVDB `season_type` of the order this source names; `None` for the
+    /// anime community layout.
+    #[must_use]
+    pub fn tvdb_season_type(self) -> Option<&'static str> {
+        match self {
+            Self::AnimeCommunity => None,
+            Self::TvdbAlternate => Some("alternate"),
+            Self::TvdbDvd => Some("dvd"),
+        }
+    }
+
     /// Whether this bridge describes a TVDB alternate order rather than the
     /// anime community layout.
     #[must_use]
@@ -1473,6 +1484,16 @@ impl ReleaseNumbering {
         match self {
             Self::Alternate => Some("alternate"),
             Self::Dvd => Some("dvd"),
+            Self::Auto | Self::Official => None,
+        }
+    }
+
+    /// The TVDB order this setting pins, when it pins one.
+    #[must_use]
+    pub fn pinned_order(self) -> Option<NumberingBridgeSource> {
+        match self {
+            Self::Alternate => Some(NumberingBridgeSource::TvdbAlternate),
+            Self::Dvd => Some(NumberingBridgeSource::TvdbDvd),
             Self::Auto | Self::Official => None,
         }
     }
@@ -2282,9 +2303,8 @@ impl AnimeCommunitySeason {
 
 /// One TVDB episode order (`official`, `alternate`, `dvd`, …) as SMG serves it.
 ///
-/// Scryer reads these only to derive a numbering bridge; nothing else in the
-/// catalog is built from them, so only the fields the bridge builder and the
-/// corroboration rules need are carried.
+/// They derive a numbering bridge, and a series pinned to one of them takes its
+/// episode list from that order, so an entry carries what an episode shows.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct EpisodeOrderSet {
     /// TVDB `season_type`, lowercased by SMG (`"official"`, `"alternate"`, …).
@@ -2305,6 +2325,17 @@ pub struct EpisodeOrderEntry {
     #[serde(default)]
     pub contiguous_absolute_number: Option<i32>,
     pub name: String,
+    #[serde(default)]
+    pub tmdb_id: Option<i64>,
+    /// `YYYY-MM-DD`, empty when unknown.
+    #[serde(default)]
+    pub aired: String,
+    #[serde(default)]
+    pub runtime_minutes: Option<i32>,
+    #[serde(default)]
+    pub overview: String,
+    #[serde(default)]
+    pub image_url: String,
 }
 
 /// Build a numbering bridge from two TVDB episode orders of the same series.
@@ -2969,6 +3000,17 @@ pub struct Episode {
     /// library numbering setting, never by the ordinary episode writes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<EpisodeLayout>,
+}
+
+impl Episode {
+    /// Whether this is a published episode the episode order its series
+    /// follows has no place for. It is kept, without numbers, only because a
+    /// file is linked to it: nothing searches for it and its file keeps its
+    /// name.
+    #[must_use]
+    pub fn is_outside_episode_order(&self) -> bool {
+        self.season_number.is_none() && self.episode_number.is_none() && self.tvdb_id.is_some()
+    }
 }
 
 /// Which absolute numbering a title's releases are matched on.

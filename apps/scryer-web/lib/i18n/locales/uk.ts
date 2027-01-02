@@ -10079,7 +10079,7 @@ const uk: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Альтернативний порядок",
   "settings.releaseNumberingDvd": "Порядок DVD",
   "settings.releaseNumberingHelper":
-    "Як читаються номери епізодів у назвах релізів.",
+    "Як читаються номери епізодів у назвах релізів. За альтернативного порядку або порядку DVD серіал показує в цьому порядку й свої епізоди.",
   "settings.libraryNumberingLabel": "Нумерація бібліотеки",
   "settings.libraryNumberingOfficial": "Офіційні сезони",
   "settings.libraryNumberingCommunity": "Сезони спільноти",
@@ -16237,6 +16237,8 @@ const uk: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Не вдалося зберегти вибір профілю якості.",
   "qualityProfiles.title.useLibrary": "Використовувати налаштування бібліотеки",
+  "rename.blocked.episodeOutsideOrder":
+    "Цей файл містить епізод, для якого в порядку епізодів серіалу немає номера, тож він зберігає поточну назву.",
   "rename.blocked.episodeTypeUnknown":
     "Цей файл містить епізод типу, невідомого цій версії Scryer, тож він зберігає поточну назву.",
   "rename.blocked.qualityProfileNamesUnavailable":

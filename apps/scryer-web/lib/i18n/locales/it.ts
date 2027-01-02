@@ -10121,7 +10121,7 @@ const it: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Ordine alternativo",
   "settings.releaseNumberingDvd": "Ordine DVD",
   "settings.releaseNumberingHelper":
-    "Come vengono letti i numeri degli episodi nei nomi delle release.",
+    "Come vengono letti i numeri degli episodi nei nomi delle release. Con l'ordine alternativo o DVD, anche la serie elenca i suoi episodi in quell'ordine.",
   "settings.libraryNumberingLabel": "Numerazione della libreria",
   "settings.libraryNumberingOfficial": "Stagioni ufficiali",
   "settings.libraryNumberingCommunity": "Stagioni della community",
@@ -16416,6 +16416,8 @@ const it: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Impossibile salvare la scelta del profilo qualità.",
   "qualityProfiles.title.useLibrary": "Usa l'impostazione della libreria",
+  "rename.blocked.episodeOutsideOrder":
+    "Questo file contiene un episodio per cui l'ordine degli episodi della serie non ha un numero, quindi mantiene il nome attuale.",
   "rename.blocked.episodeTypeUnknown":
     "Questo file contiene un episodio di un tipo che questa versione di Scryer non conosce, quindi mantiene il nome attuale.",
   "rename.blocked.qualityProfileNamesUnavailable":

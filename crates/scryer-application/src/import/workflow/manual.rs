@@ -3803,7 +3803,29 @@ async fn execute_manual_series_movie_import(
         if code.is_duplicate_file() {
             // The identical file already sits at the destination: the
             // operator's mapping is satisfied, as on the episode path, so the
-            // import settles instead of failing on every retry.
+            // import settles instead of failing on every retry. The manual
+            // import's own event reports it.
+            let link_episode_ids = linked_episode_id.iter().cloned().collect::<Vec<_>>();
+            present_file_at_destination(
+                app,
+                title,
+                &profile_slot,
+                code,
+                &dest_path,
+                &PresentFileRelease {
+                    parsed,
+                    grabbed_title: release_evidence.release_title(Some(source)).as_deref(),
+                    announced_size_bytes: release_evidence.announced_size_bytes(),
+                    release_listing_json: release_evidence.release_listing_json(),
+                    quality_profile: &quality_profile,
+                    episode_ids: &link_episode_ids,
+                    size_basis: crate::quality_profile::CoverageSizeBasis::single(
+                        link.movie.runtime_minutes,
+                    ),
+                    is_filler: false,
+                },
+            )
+            .await?;
             if let Some(completed) = completed {
                 let present_file_id = existing_files
                     .iter()
@@ -4965,7 +4987,7 @@ async fn execute_manual_import_with_release_evidence_inner(
                             reason_code.as_deref(),
                             already_present_destination
                                 .as_ref()
-                                .map(|(_, id)| id.as_str()),
+                                .map(|present| present.media_file_id.as_str()),
                             &target_episodes,
                         )
                         .await?;
@@ -4973,7 +4995,7 @@ async fn execute_manual_import_with_release_evidence_inner(
                     results.push(manual_import_file_result(
                         mapping,
                         true,
-                        already_present_destination.map(|(destination, _)| destination),
+                        already_present_destination.map(|present| present.path),
                         None,
                         None,
                     ));

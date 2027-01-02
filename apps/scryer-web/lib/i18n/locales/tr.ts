@@ -9913,7 +9913,7 @@ const tr: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Alternatif sıra",
   "settings.releaseNumberingDvd": "DVD sırası",
   "settings.releaseNumberingHelper":
-    "Sürüm adlarındaki bölüm numaralarının nasıl okunacağı.",
+    "Sürüm adlarındaki bölüm numaralarının nasıl okunacağı. Alternatif sıra veya DVD sırası seçildiğinde dizi, bölümlerini de o sırada listeler.",
   "settings.libraryNumberingLabel": "Kitaplık numaralandırması",
   "settings.libraryNumberingOfficial": "Resmi sezonlar",
   "settings.libraryNumberingCommunity": "Topluluk sezonları",
@@ -15944,6 +15944,8 @@ const tr: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "Bu yapım için ayarla",
   "qualityProfiles.title.saveFailed": "Kalite profili seçimi kaydedilemedi.",
   "qualityProfiles.title.useLibrary": "Kitaplık ayarını kullan",
+  "rename.blocked.episodeOutsideOrder":
+    "Bu dosya, dizinin bölüm sıralamasında numarası olmayan bir bölüm içeriyor, bu yüzden geçerli adını korur.",
   "rename.blocked.episodeTypeUnknown":
     "Bu dosya, Scryer'ın bu sürümünün bilmediği türde bir bölüm içeriyor, bu yüzden geçerli adını korur.",
   "rename.blocked.qualityProfileNamesUnavailable":
