@@ -2014,22 +2014,33 @@ pub struct TitleCatalogSort {
     /// caller from the application clock, so the sort agrees with the episode
     /// progress shown for the same titles.
     pub episodes_aired_through: Option<chrono::NaiveDate>,
+    /// Lists the titles named exactly as the search ahead of its other matches,
+    /// so the first page holds them however many titles match. Set only for a
+    /// reader that asked for no order of its own; no effect without a search.
+    pub exact_name_first: bool,
 }
 
 impl TitleCatalogSort {
+    /// An order the reader chose, which a search leaves as it is.
     pub fn new(key: TitleCatalogSortKey, direction: SortDirection) -> Self {
         Self {
             key,
             direction,
             profile_names: None,
             episodes_aired_through: None,
+            exact_name_first: false,
         }
     }
 }
 
 impl Default for TitleCatalogSort {
+    /// The order of a reader that chose none: by title, the exact matches of a
+    /// search first.
     fn default() -> Self {
-        Self::new(TitleCatalogSortKey::Title, SortDirection::Asc)
+        Self {
+            exact_name_first: true,
+            ..Self::new(TitleCatalogSortKey::Title, SortDirection::Asc)
+        }
     }
 }
 

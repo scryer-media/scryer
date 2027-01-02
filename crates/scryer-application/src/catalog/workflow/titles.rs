@@ -2147,6 +2147,40 @@ impl AppUseCase {
         ))
     }
 
+    /// The state recorded for a submitted download. An ordinary running
+    /// download has none: only a later step of its import writes one.
+    ///
+    /// An outcome is written against the canonical download first and the
+    /// submission second, so the canonical row answers where the submission
+    /// does not.
+    async fn recorded_submission_state(
+        &self,
+        download_id: &scryer_domain::download_identity::DownloadId,
+        locator: &ClientJobLocator,
+    ) -> Option<TrackedDownloadState> {
+        let submissions = &self.services.workflow.download_submissions;
+        let parse = |state: String| TrackedDownloadState::from_str_opt(state.trim());
+        if let Some(state) = submissions
+            .get_tracked_state(locator)
+            .await
+            .ok()
+            .flatten()
+            .and_then(parse)
+        {
+            return Some(state);
+        }
+        submissions
+            .get_identity_tracked_state_for_download(
+                Some(download_id),
+                &crate::DownloadSubmissionIdentity::default(),
+                Some(locator),
+            )
+            .await
+            .ok()
+            .flatten()
+            .and_then(parse)
+    }
+
     async fn purge_title_dependent_records_with_retirement(
         &self,
         title_id: &str,
@@ -2172,22 +2206,53 @@ impl AppUseCase {
             }
 
             let tracked_state = self
-                .services
-                .workflow
-                .download_submissions
-                .get_tracked_state(&identity)
-                .await
-                .ok()
-                .flatten();
-            if !tracked_download_state_is_active(tracked_state.as_deref()) {
-                debug!(
-                    title_id = %title_id,
-                    client_type = %identity.client_type,
-                    download_item_id = %identity.item_id,
-                    tracked_state = tracked_state.as_deref().unwrap_or("none"),
-                    "skipping recorded download during title deletion because it is not active"
-                );
-                continue;
+                .recorded_submission_state(&submission.download_id, &identity)
+                .await;
+            match deleted_title_download_standing(tracked_state) {
+                DeletedTitleDownloadStanding::Active => {}
+                DeletedTitleDownloadStanding::Unsettled => {
+                    // Still the client's to finish. Ending its binding here
+                    // would leave the job in the client with nothing able to
+                    // see it again, so it stays available for unmatched import.
+                    let awaits_password_retry = match self
+                        .services
+                        .workflow
+                        .download_registry
+                        .bindings_have_password_retry(std::slice::from_ref(&submission.download_id))
+                        .await
+                    {
+                        Ok(awaits) => awaits,
+                        Err(err) if explicit => return Err(err),
+                        Err(err) => {
+                            warn!(
+                                title_id = %title_id,
+                                error = %err,
+                                "failed to read a password retry while deleting title"
+                            );
+                            true
+                        }
+                    };
+                    if !awaits_password_retry {
+                        live_download_ids.insert(submission.download_id);
+                        debug!(
+                            title_id = %title_id,
+                            client_type = %identity.client_type,
+                            download_item_id = %identity.item_id,
+                            "leaving unfinished download available for unmatched import after title deletion"
+                        );
+                    }
+                    continue;
+                }
+                DeletedTitleDownloadStanding::Settled => {
+                    debug!(
+                        title_id = %title_id,
+                        client_type = %identity.client_type,
+                        download_item_id = %identity.item_id,
+                        tracked_state = tracked_state.map_or("none", TrackedDownloadState::as_str),
+                        "retiring recorded download during title deletion because it is settled"
+                    );
+                    continue;
+                }
             }
 
             if explicit
@@ -2907,11 +2972,37 @@ impl AppUseCase {
     }
 }
 
-fn tracked_download_state_is_active(state: Option<&str>) -> bool {
-    matches!(
-        state.map(str::trim),
-        Some("downloading" | "import_pending" | "importing")
-    )
+/// What deleting a title does with one of its recorded downloads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DeletedTitleDownloadStanding {
+    /// Recorded as being worked on.
+    Active,
+    /// No outcome recorded: the client may still be downloading it.
+    Unsettled,
+    /// Its outcome is recorded; nothing is left to finish.
+    Settled,
+}
+
+fn deleted_title_download_standing(
+    state: Option<TrackedDownloadState>,
+) -> DeletedTitleDownloadStanding {
+    match state {
+        Some(
+            TrackedDownloadState::Downloading
+            | TrackedDownloadState::ImportPending
+            | TrackedDownloadState::Importing,
+        ) => DeletedTitleDownloadStanding::Active,
+        None | Some(TrackedDownloadState::Missing) => DeletedTitleDownloadStanding::Unsettled,
+        Some(
+            TrackedDownloadState::Imported
+            | TrackedDownloadState::ImportedSeeding
+            | TrackedDownloadState::ImportBlocked
+            | TrackedDownloadState::FailedPending
+            | TrackedDownloadState::Failed
+            | TrackedDownloadState::ImportDismissed
+            | TrackedDownloadState::Ignored,
+        ) => DeletedTitleDownloadStanding::Settled,
+    }
 }
 
 impl AppUseCase {

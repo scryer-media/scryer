@@ -71,21 +71,51 @@ impl ResolvedTitleSearch {
         if self.ranks.is_empty() {
             return ("1 = 0".into(), Vec::new());
         }
-        let matched = match self.dialect {
+        let (sql, ids) = self.membership_sql(
+            title_id_column,
+            self.ranks.iter().map(|(id, _)| id.as_str()),
+        );
+        (sql, vec![ids])
+    }
+
+    /// An `ORDER BY` term that lists the titles whose own name is exactly the
+    /// query before the rest, with its one argument. `None` when no title is
+    /// named so, which leaves the caller's order as it is.
+    ///
+    /// The lanes already hold every match, so this needs no second read.
+    /// `title_id_column` is a caller-owned SQL identifier, never user input.
+    pub fn exact_name_first_order(&self, title_id_column: &str) -> Option<(String, String)> {
+        let exact = self
+            .ranks
+            .iter()
+            .filter(|(_, rank)| *rank == DIRECT_EXACT_BASE_RANK + TERM_WEIGHT_NAME)
+            .map(|(id, _)| id.as_str())
+            .collect::<Vec<_>>();
+        if exact.is_empty() {
+            return None;
+        }
+        let (named, ids) = self.membership_sql(title_id_column, exact);
+        Some((format!("CASE WHEN {named} THEN 0 ELSE 1 END"), ids))
+    }
+
+    /// A test that the column names one of `ids`, which travel as one array
+    /// argument.
+    fn membership_sql<'a>(
+        &self,
+        title_id_column: &str,
+        ids: impl IntoIterator<Item = &'a str>,
+    ) -> (String, String) {
+        let listed = match self.dialect {
             fuzzy::TermSourceDialect::Postgres => {
                 "SELECT matched.value \
                  FROM jsonb_array_elements_text(CAST({} AS JSONB)) AS matched(value)"
             }
             fuzzy::TermSourceDialect::Sqlite => "SELECT value FROM json_each({})",
         };
-        let ids = self
-            .ranks
-            .iter()
-            .map(|(id, _)| id.as_str())
-            .collect::<Vec<_>>();
+        let ids = ids.into_iter().collect::<Vec<_>>();
         // A list of strings always encodes.
         let ids = scryer_codec::json::to_string(&ids).unwrap_or_else(|_| "[]".into());
-        (format!("{title_id_column} IN ({matched})"), vec![ids])
+        (format!("{title_id_column} IN ({listed})"), ids)
     }
 }
 

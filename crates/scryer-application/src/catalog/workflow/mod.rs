@@ -27,7 +27,7 @@ use scryer_domain::{
     DomainEventPayload, JobRunCompletedEventData, JobRunFailedEventData, MediaFileDeletedEventData,
     MediaFileDeletedReason, MetadataHydrationState, MonitorSelection, MonitorType,
     ReleaseGrabbedEventData, SeriesMovieLink, TitleAddedEventData, TitleDeletedEventData,
-    TitleRematchedEventData,
+    TitleRematchedEventData, TrackedDownloadState,
 };
 use std::collections::BTreeMap;
 use std::collections::HashMap;

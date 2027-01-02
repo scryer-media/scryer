@@ -6445,8 +6445,20 @@ fn build_title_catalog_page_sql(
             sql.push_str(&where_sql);
         }
     }
+    let exact_name_first = query
+        .filter(|_| sort.exact_name_first)
+        .and_then(|search| search.exact_name_first_order("titles.id"))
+        .map(|(term, ids)| {
+            // Ahead of the order's own binds, as the term is of its terms.
+            args.push(SqlArg::Text(ids));
+            format!("ORDER BY {term}, ")
+        });
+    let order_sql = build_title_catalog_order_sql(&sort, dialect, &mut args);
     sql.push(' ');
-    sql.push_str(&build_title_catalog_order_sql(&sort, dialect, &mut args));
+    match exact_name_first {
+        Some(leading) => sql.push_str(&order_sql.replacen("ORDER BY ", &leading, 1)),
+        None => sql.push_str(&order_sql),
+    }
     sql.push_str(" LIMIT {} OFFSET {}");
     args.push(SqlArg::I64(limit as i64));
     args.push(SqlArg::I64(offset as i64));
