@@ -2371,8 +2371,11 @@ impl WeaverDownloadClient {
                 Err(error)
                     if is_weaver_schema_error(&error, WeaverSchemaFeature::CompletedFiles) =>
                 {
+                    // A Weaver without this list gives every torrent a folder
+                    // of its own, under whatever name it finds free, and
+                    // reports that folder.
                     debug!(job_id, "weaver does not list a finished job's files");
-                    return Ok(unlisted(DownloadContent::Shared));
+                    return Ok(DownloadContent::Own);
                 }
                 Err(error) => return Err(error),
             };
@@ -6099,10 +6102,6 @@ mod tests {
     async fn a_torrent_without_a_usable_file_list_is_never_its_whole_folder() {
         for (body, expected) in [
             (
-                json!({"errors": [{"message": "Unknown field \"completedFiles\" on type \"QueryRoot\"."}]}),
-                DownloadContent::Shared,
-            ),
-            (
                 json!({"data": {"completedFiles": null}}),
                 DownloadContent::Unsettled,
             ),
@@ -6136,10 +6135,8 @@ mod tests {
 
     #[tokio::test]
     async fn a_torrent_folder_of_its_own_needs_no_file_list() {
-        let (_server, client) = completed_files_answer(json!({
-            "errors": [{"message": "Unknown field \"completedFiles\" on type \"QueryRoot\"."}]
-        }))
-        .await;
+        let (_server, client) =
+            completed_files_answer(json!({"data": {"completedFiles": null}})).await;
         assert_eq!(
             client
                 .completed_download_content(
@@ -6150,6 +6147,27 @@ mod tests {
                 .expect("an answer"),
             DownloadContent::Own
         );
+    }
+
+    #[tokio::test]
+    async fn a_weaver_that_cannot_list_files_has_a_folder_for_each_torrent() {
+        for folder in [
+            "/downloads/series/Synthetic.Show.S01E01-GRP.mkv",
+            "/downloads/series/Synthetic Show 1 (2)",
+        ] {
+            let (_server, client) = completed_files_answer(json!({
+                "errors": [{"message": "Unknown field \"completedFiles\" on type \"QueryRoot\"."}]
+            }))
+            .await;
+            assert_eq!(
+                client
+                    .completed_download_content(&finished_torrent(folder), &Default::default())
+                    .await
+                    .expect("an answer"),
+                DownloadContent::Own,
+                "{folder}"
+            );
+        }
     }
 
     #[tokio::test]
