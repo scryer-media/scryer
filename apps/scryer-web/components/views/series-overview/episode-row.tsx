@@ -153,6 +153,7 @@ export type EpisodeRowProps = {
     episodeId?: string,
   ) => Promise<void> | void;
   onAssignFileToEpisode?: (fileId: string) => void;
+  onMoveFileToQualityProfile?: (fileId: string) => void;
   onOpenHistory?: (episode: CollectionEpisode) => void;
   onQueueFromEpisodeSearch?: (
     episode: CollectionEpisode,
@@ -204,6 +205,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
   onDeleteFile,
   onMakePrimaryFile,
   onAssignFileToEpisode,
+  onMoveFileToQualityProfile,
   onOpenHistory,
   onQueueFromEpisodeSearch,
   onQueueAdditionalFromEpisodeSearch,
@@ -413,6 +415,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
       onDeleteFile={onDeleteFile}
       onMakePrimaryFile={onMakePrimaryFile}
       onAssignFileToEpisode={onAssignFileToEpisode}
+      onMoveFileToQualityProfile={onMoveFileToQualityProfile}
       onRefreshSubtitles={onRefreshSubtitles}
       onTabChange={handleEpisodeTabChange}
       showHistoryTab={Boolean(onOpenHistory)}

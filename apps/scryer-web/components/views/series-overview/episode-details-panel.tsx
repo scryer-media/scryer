@@ -24,6 +24,7 @@ export function EpisodeDetailsPanel({
   onDeleteFile,
   onMakePrimaryFile,
   onAssignFileToEpisode,
+  onMoveFileToQualityProfile,
   primaryMovieFileUpdatingId = null,
 }: {
   episode: CollectionEpisode;
@@ -39,6 +40,7 @@ export function EpisodeDetailsPanel({
     episodeId?: string,
   ) => Promise<void> | void;
   onAssignFileToEpisode?: (fileId: string) => void;
+  onMoveFileToQualityProfile?: (fileId: string) => void;
   primaryMovieFileUpdatingId?: string | null;
 }) {
   const t = useTranslate();
@@ -113,6 +115,7 @@ export function EpisodeDetailsPanel({
             onMakePrimaryFile ? makePrimaryForEpisode : undefined
           }
           onAssignFileToEpisode={onAssignFileToEpisode}
+          onMoveFileToQualityProfile={onMoveFileToQualityProfile}
           primaryFileUpdatingId={primaryMovieFileUpdatingId}
           showPrimaryRoleBadge
           fileRowIdPrefix="series-overview-episode-media-file"
@@ -122,6 +125,7 @@ export function EpisodeDetailsPanel({
           deleteFileIdPrefix="series-overview-episode-delete-file"
           makePrimaryFileIdPrefix="series-overview-episode-make-primary-file"
           assignFileIdPrefix="series-overview-episode-assign-file"
+          moveQualityProfileIdPrefix="series-overview-episode-move-quality-profile"
           mediaInfoIdPrefix="series-overview-episode-media-file-info"
         />
       </TitleFilesOnDiskRail>

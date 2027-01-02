@@ -256,6 +256,7 @@ type Props = {
     episodeId?: string,
   ) => Promise<void> | void;
   onAssignFileToEpisode?: (fileId: string) => void;
+  onMoveFileToQualityProfile?: (fileId: string) => void;
   primaryMovieFileUpdatingId?: string | null;
   /**
    * Open the confirm flow for deleting the media files of the selected
@@ -334,6 +335,7 @@ function SeriesOverviewViewImpl({
   onDeleteFile,
   onMakePrimaryFile,
   onAssignFileToEpisode,
+  onMoveFileToQualityProfile,
   primaryMovieFileUpdatingId = null,
   onRequestDeleteEpisodeFiles,
   episodeSelectionResetToken,
@@ -1944,6 +1946,11 @@ function SeriesOverviewViewImpl({
                         }
                         onAssignFileToEpisode={
                           canManageTitle ? onAssignFileToEpisode : undefined
+                        }
+                        onMoveFileToQualityProfile={
+                          canManageTitle
+                            ? onMoveFileToQualityProfile
+                            : undefined
                         }
                         primaryMovieFileUpdatingId={primaryMovieFileUpdatingId}
                         releaseBlocklistEntries={releaseBlocklistEntries}

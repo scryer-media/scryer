@@ -186,6 +186,7 @@ type SeasonSectionProps = {
     episodeId?: string,
   ) => Promise<void> | void;
   onAssignFileToEpisode?: (fileId: string) => void;
+  onMoveFileToQualityProfile?: (fileId: string) => void;
   primaryMovieFileUpdatingId?: string | null;
   /**
    * Episode ids currently selected for the bulk file delete. Selection is only
@@ -324,6 +325,7 @@ function SeasonSectionImpl({
   onDeleteFile,
   onMakePrimaryFile,
   onAssignFileToEpisode,
+  onMoveFileToQualityProfile,
   primaryMovieFileUpdatingId = null,
   selectedEpisodeIds,
   pendingEpisodeIds,
@@ -981,6 +983,7 @@ function SeasonSectionImpl({
                       onDeleteFile={onDeleteFile}
                       onMakePrimaryFile={onMakePrimaryFile}
                       onAssignFileToEpisode={onAssignFileToEpisode}
+                      onMoveFileToQualityProfile={onMoveFileToQualityProfile}
                       onOpenHistory={onOpenEpisodeHistory}
                       onQueueFromEpisodeSearch={onQueueFromEpisodeSearch}
                       onQueueAdditionalFromEpisodeSearch={
@@ -1096,6 +1099,7 @@ function SeasonSectionImpl({
                         onDeleteFile={onDeleteFile}
                         onMakePrimaryFile={onMakePrimaryFile}
                         onAssignFileToEpisode={onAssignFileToEpisode}
+                        onMoveFileToQualityProfile={onMoveFileToQualityProfile}
                         onOpenHistory={onOpenEpisodeHistory}
                         onQueueFromEpisodeSearch={onQueueFromEpisodeSearch}
                         onQueueAdditionalFromEpisodeSearch={
