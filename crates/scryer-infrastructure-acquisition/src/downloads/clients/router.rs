@@ -366,6 +366,8 @@ pub struct PrioritizedDownloadClientRouter {
     /// the pre-status behaviour.
     download_client_status: Option<Arc<dyn DownloadClientStatusRepository>>,
     weaver: super::weaver::WeaverShared,
+    /// The output folders each client last gave, one entry per client.
+    known_output_folders: Arc<Mutex<HashMap<String, Arc<[String]>>>>,
 }
 
 #[derive(Clone)]
@@ -944,6 +946,7 @@ impl PrioritizedDownloadClientRouter {
             feedback_read_backoff: Arc::new(Mutex::new(HashMap::new())),
             download_client_status: None,
             weaver: Default::default(),
+            known_output_folders: Default::default(),
         }
     }
 
@@ -2387,19 +2390,33 @@ impl PrioritizedDownloadClientRouter {
     }
 
     /// The folders a client writes finished downloads under, as paths on this
-    /// host; `None` when it does not say.
+    /// host: the last it gave when it does not answer now, `None` when it
+    /// never did.
     async fn read_output_folders(&self, client_id: &str) -> Option<Arc<[String]>> {
         match self.get_client_status_for_client_id(client_id).await {
-            Ok(status) => Some(status.remote_output_roots.into()),
+            Ok(status) => {
+                let output_folders: Arc<[String]> = status.remote_output_roots.into();
+                self.lock_known_output_folders()
+                    .insert(client_id.to_string(), Arc::clone(&output_folders));
+                Some(output_folders)
+            }
             Err(error) => {
                 debug!(
                     client_id,
                     error = %error,
                     "download client does not say which folders it writes under"
                 );
-                None
+                self.lock_known_output_folders().get(client_id).cloned()
             }
         }
+    }
+
+    fn lock_known_output_folders(
+        &self,
+    ) -> std::sync::MutexGuard<'_, HashMap<String, Arc<[String]>>> {
+        self.known_output_folders
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     async fn resolve_client_for_type(
@@ -4278,8 +4295,10 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         // A client whose folder setting for a category makes no job folders,
         // or that reports the folder a download without one was saved in,
         // names its own output folder, which every such download shares.
-        if content != scryer_domain::DownloadContent::Own
-            || !completed_import_dir_may_be_parent(&completed.client_type)
+        if !matches!(
+            content,
+            scryer_domain::DownloadContent::Own | scryer_domain::DownloadContent::OwnUnconfirmed
+        ) || !completed_import_dir_may_be_parent(&completed.client_type)
             || completed.folder_has_its_name()
         {
             return Ok(content);
@@ -4288,12 +4307,13 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             .of_client(client_id, || self.read_output_folders(client_id))
             .await;
         let Some(output_folders) = output_folders else {
-            if client.reads_client_status() {
-                return Err(AppError::Repository(format!(
-                    "download client {client_id} did not say which folders it writes under"
-                )));
-            }
-            return Ok(content);
+            // A client that can say and did not, as some that copy SABnzbd's
+            // API never do. Its word for the job's folder stands.
+            return Ok(if client.reads_client_status() {
+                scryer_domain::DownloadContent::OwnUnconfirmed
+            } else {
+                scryer_domain::DownloadContent::Own
+            });
         };
         let dest_dir = Path::new(completed.dest_dir.trim());
         if output_folders
@@ -4302,7 +4322,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         {
             return Ok(scryer_domain::DownloadContent::Shared);
         }
-        Ok(content)
+        Ok(scryer_domain::DownloadContent::Own)
     }
 
     async fn pause_queue_item(&self, id: &str) -> AppResult<()> {
@@ -10482,6 +10502,36 @@ mod tests {
             posted_file_names: Vec::new(),
             subtitle_paths: Vec::new(),
         }
+    }
+
+    #[tokio::test]
+    async fn a_client_that_cannot_give_its_output_folders_is_taken_at_its_word() {
+        let (client, router) = router_with_an_output_folder("sabnzbd");
+        let content = async |dest_dir: &str| {
+            router
+                .completed_download_content(&finished_in("sabnzbd", dest_dir), &Default::default())
+                .await
+                .expect("an answer")
+        };
+        let own = "/downloads/complete/series/renamed-by-the-client";
+        let category = "/downloads/complete/series";
+
+        *client.status_error.lock().unwrap() = Some("unknown mode".to_string());
+        assert_eq!(
+            content(own).await,
+            scryer_domain::DownloadContent::OwnUnconfirmed
+        );
+
+        *client.status_error.lock().unwrap() = None;
+        assert_eq!(content(own).await, scryer_domain::DownloadContent::Own);
+
+        // A later read that fails is answered from the last that did not.
+        *client.status_error.lock().unwrap() = Some("timed out".to_string());
+        assert_eq!(content(own).await, scryer_domain::DownloadContent::Own);
+        assert_eq!(
+            content(category).await,
+            scryer_domain::DownloadContent::Shared
+        );
     }
 
     #[tokio::test]

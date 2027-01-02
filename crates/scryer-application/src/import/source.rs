@@ -71,7 +71,7 @@ impl ImportSource {
     pub(crate) fn of(completed: &CompletedDownload) -> Self {
         let root = PathBuf::from(&completed.dest_dir);
         let scope = match &completed.content {
-            DownloadContent::Own => Scope::All,
+            DownloadContent::Own | DownloadContent::OwnUnconfirmed => Scope::All,
             DownloadContent::Files { paths } => ListedFiles::under(&root, paths)
                 .map_or(Scope::Refused(ImportSourceFault::FolderShared), |listed| {
                     Scope::Listed(Arc::new(listed))

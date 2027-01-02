@@ -1482,6 +1482,9 @@ struct TestDownloadClient {
     posted_file_names: Vec<scryer_domain::PostedFileName>,
     posted_file_names_calls: Arc<AtomicUsize>,
     content_calls: Arc<AtomicUsize>,
+    /// What the client answers about a download's files; the row's own when
+    /// unset.
+    content: Option<scryer_domain::DownloadContent>,
 }
 
 #[async_trait]
@@ -1492,7 +1495,10 @@ impl DownloadClient for TestDownloadClient {
         _folders: &crate::ClientOutputFolders,
     ) -> AppResult<scryer_domain::DownloadContent> {
         self.content_calls.fetch_add(1, Ordering::SeqCst);
-        Ok(completed.content.clone())
+        Ok(self
+            .content
+            .clone()
+            .unwrap_or_else(|| completed.content.clone()))
     }
 
     async fn submit_download(&self, _: &DownloadClientAddRequest) -> AppResult<DownloadGrabResult> {

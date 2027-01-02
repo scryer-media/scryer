@@ -17,9 +17,56 @@ pub(crate) struct CompletedDownloadLookup {
     /// What the clients say of their own folders while this lookup is used,
     /// shared with its clones.
     output_folders: std::sync::Arc<crate::ClientOutputFolders>,
+    /// Who the listed downloads put in each folder, by client and folder.
+    folder_users: HashMap<(String, String), FolderUser>,
+}
+
+/// The downloads seen in a folder: one, by name, or several. One name twice is
+/// one release downloaded again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum FolderUser {
+    One(String),
+    Several,
+}
+
+/// A client's path without its trailing separators; `None` for no path.
+fn folder_spelling(path: &str) -> Option<&str> {
+    let path = path.trim().trim_end_matches(['/', '\\']);
+    (!path.is_empty()).then_some(path)
 }
 
 impl CompletedDownloadLookup {
+    /// Note the folder a listed download is in, and the one that holds it.
+    fn note_folder_user(&mut self, completed: &CompletedDownload) {
+        let Some(folder) = folder_spelling(&completed.dest_dir) else {
+            return;
+        };
+        let holder = folder
+            .rsplit_once(['/', '\\'])
+            .and_then(|(holder, _)| folder_spelling(holder));
+        let name = completed.name.trim();
+        for folder in std::iter::once(folder).chain(holder) {
+            self.folder_users
+                .entry((completed.client_id.trim().to_string(), folder.to_string()))
+                .and_modify(|user| {
+                    if matches!(user, FolderUser::One(seen) if seen != name) {
+                        *user = FolderUser::Several;
+                    }
+                })
+                .or_insert_with(|| FolderUser::One(name.to_string()));
+        }
+    }
+
+    /// Whether another listed download of the same client lies in the folder
+    /// `completed` was reported in.
+    fn folder_has_other_users(&self, completed: &CompletedDownload) -> bool {
+        folder_spelling(&completed.dest_dir).is_some_and(|folder| {
+            self.folder_users
+                .get(&(completed.client_id.trim().to_string(), folder.to_string()))
+                == Some(&FolderUser::Several)
+        })
+    }
+
     pub(super) fn empty_recent() -> Self {
         Self::default()
     }
@@ -556,6 +603,7 @@ fn index_completed_download_into_with_canonical_download_id(
     completed: CompletedDownload,
     canonical_download_id: Option<scryer_domain::download_identity::DownloadId>,
 ) {
+    lookup.note_folder_user(&completed);
     if let Some(canonical_download_id) = canonical_download_id {
         lookup
             .by_canonical
@@ -721,6 +769,7 @@ pub(super) async fn remap_completed_download_for_client(
 pub(super) struct ReportedCompletedDownload {
     pub(super) completed: CompletedDownload,
     output_folders: std::sync::Arc<crate::ClientOutputFolders>,
+    folder_has_other_users: bool,
 }
 
 impl ReportedCompletedDownload {
@@ -730,6 +779,7 @@ impl ReportedCompletedDownload {
         let Self {
             mut completed,
             output_folders,
+            folder_has_other_users,
         } = self;
         crate::download_client_path_mappings::settle_completed_download_location(
             app,
@@ -750,6 +800,13 @@ impl ReportedCompletedDownload {
             &output_folders,
         )
         .await;
+        // The client did not say whether it shares the folder; its own list of
+        // finished downloads shows that it does.
+        if folder_has_other_users
+            && completed.content == scryer_domain::DownloadContent::OwnUnconfirmed
+        {
+            completed.content = scryer_domain::DownloadContent::Shared;
+        }
         completed
     }
 }
@@ -784,6 +841,7 @@ pub(super) async fn find_reported_completed_download(
     };
     match find_completed_download_in_lookup(lookup, td) {
         Some(completed) => Some(ReportedCompletedDownload {
+            folder_has_other_users: lookup.folder_has_other_users(&completed),
             completed: with_tracked_metadata(td, completed),
             output_folders: std::sync::Arc::clone(&lookup.output_folders),
         }),

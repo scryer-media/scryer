@@ -2771,6 +2771,7 @@ async fn burned_cleanup_takes_only_listed_files_from_a_folder_others_share() {
     for content in [
         scryer_domain::DownloadContent::Shared,
         scryer_domain::DownloadContent::Unsettled,
+        scryer_domain::DownloadContent::OwnUnconfirmed,
     ] {
         completed.content = content;
         let outcome = crate::import_workflow::delete_burned_download_data(
