@@ -6,10 +6,8 @@ import {
   discoveryItemDetailQuery,
   discoveryNeighborCardsQuery,
   metadataMoviePanelQuery,
-  metadataMovieTrailersQuery,
   metadataMovieWatchProvidersQuery,
   metadataSeriesPanelQuery,
-  metadataSeriesTrailersQuery,
   metadataSeriesWatchProvidersQuery,
 } from "@/lib/graphql/queries";
 import type {
@@ -23,7 +21,19 @@ import {
   externalIdsFromDiscoverySignals,
   normalizedDiscoveryItemFacet,
 } from "@/lib/utils/discovery-actions";
+import {
+  discoveryMetadataInputFromKey,
+  pickDiscoveryTrailer,
+  type MetadataInput,
+  type TitleTrailer,
+} from "@/lib/utils/discovery-panel-lookup";
 import { discoveryLookUpFacet } from "@/lib/utils/discovery-target-keys";
+
+export type {
+  TitleTrailer,
+  TitleTrailerKind,
+  TitleTrailerSite,
+} from "@/lib/utils/discovery-panel-lookup";
 
 /** What a card must carry for the panel to open on it. */
 export type DiscoveryPanelSubject = Pick<
@@ -42,21 +52,6 @@ export type DiscoveryPanelSubject = Pick<
 > & {
   /** Why the card was suggested, when its rail gave a reason. */
   topReason?: DiscoveryTopReason | null;
-};
-
-/** GraphQL `TitleTrailerSiteValue`. */
-export type TitleTrailerSite = "YOUTUBE" | "VIMEO" | "DAILYMOTION" | "OTHER";
-/** GraphQL `TitleTrailerKindValue`. */
-export type TitleTrailerKind = "TRAILER" | "TEASER";
-
-export type TitleTrailer = {
-  site: TitleTrailerSite;
-  key: string;
-  url: string;
-  language: string | null;
-  name: string | null;
-  kind: TitleTrailerKind | null;
-  official: boolean | null;
 };
 
 /** GraphQL `TitleWatchAccessValue`. */
@@ -114,36 +109,8 @@ type PanelState = Omit<
   "retry" | "collection" | "retryCollection"
 >;
 
-type MetadataInput = {
-  smgId?: number;
-  tvdbId?: string;
-  tmdbId?: number;
-  imdbId?: string;
-};
-
 const RELATED_LIMIT = 12;
 const NO_COLLECTION: DiscoveryPanelCollection = { state: "none" };
-
-/**
- * The first official full trailer, then any full trailer, then an official
- * teaser. Providers list television spots and clips first for some titles, so
- * the first entry is often not the trailer.
- */
-export function pickDiscoveryTrailer(
-  trailers: readonly TitleTrailer[],
-): TitleTrailer | null {
-  const playable = trailers.filter((trailer) => trailer.url.trim() !== "");
-  return (
-    playable.find(
-      (trailer) => trailer.kind === "TRAILER" && trailer.official === true,
-    ) ??
-    playable.find((trailer) => trailer.kind === "TRAILER") ??
-    playable.find(
-      (trailer) => trailer.kind === "TEASER" && trailer.official === true,
-    ) ??
-    null
-  );
-}
 
 /** The identity the metadata lookup takes, or null when the item names none. */
 export function discoveryMetadataInput(
@@ -240,6 +207,61 @@ export function useDiscoveryTitlePanel(
       apply({ related: [] });
     }
 
+    // The facts and the trailer in one request, the watch offers in another
+    // beside it: a gateway that cannot answer for the offers leaves the rest
+    // of the panel as it is.
+    const readMetadata = (input: MetadataInput) => {
+      const variables = {
+        input: movie ? input : { ...input, includeEpisodes: false },
+      };
+      void client
+        .query(
+          movie ? metadataMoviePanelQuery : metadataSeriesPanelQuery,
+          variables,
+        )
+        .toPromise()
+        .then(({ data: factsData }) => {
+          const found = movie
+            ? factsData?.metadataMovie
+            : factsData?.metadataSeries;
+          if (!found) return;
+          const seasons: Array<{ number: number }> = found.seasons ?? [];
+          apply({
+            facts: {
+              slug: found.slug || null,
+              status: found.status || null,
+              runtimeMinutes: found.runtimeMinutes ?? null,
+              studioOrNetwork: (movie ? found.studio : found.network) || null,
+              releaseDate:
+                (movie ? found.tmdbReleaseDate : found.firstAired) || null,
+              seasonCount: movie
+                ? null
+                : seasons.filter((season) => season.number > 0).length,
+              credits: found.credits ?? [],
+            },
+            trailer: pickDiscoveryTrailer(found.trailers ?? []),
+          });
+        });
+      void client
+        .query(
+          movie
+            ? metadataMovieWatchProvidersQuery
+            : metadataSeriesWatchProvidersQuery,
+          variables,
+        )
+        .toPromise()
+        .then(({ data: watchData }) => {
+          const found = movie
+            ? watchData?.metadataMovie
+            : watchData?.metadataSeries;
+          apply({ watchProviders: found?.watchProviders ?? [] });
+        });
+    };
+    // A key that names the title starts the lookup beside the detail read;
+    // any other waits for the ids the detail carries.
+    const keyInput = discoveryMetadataInputFromKey(targetKey, movie);
+    if (keyInput) readMetadata(keyInput);
+
     void client
       .query(discoveryItemDetailQuery, {
         input: {
@@ -259,65 +281,9 @@ export function useDiscoveryTitlePanel(
         if (current && movie && detail?.tmdbCollectionId) {
           setCollectionFilmKey(targetKey);
         }
+        if (keyInput || !current) return;
         const input = detail ? discoveryMetadataInput(detail) : null;
-        if (!input || !current) return;
-
-        void client
-          .query(movie ? metadataMoviePanelQuery : metadataSeriesPanelQuery, {
-            input: movie ? input : { ...input, includeEpisodes: false },
-          })
-          .toPromise()
-          .then(({ data: factsData }) => {
-            const found = movie
-              ? factsData?.metadataMovie
-              : factsData?.metadataSeries;
-            if (!found) return;
-            const seasons: Array<{ number: number }> = found.seasons ?? [];
-            apply({
-              facts: {
-                slug: found.slug || null,
-                status: found.status || null,
-                runtimeMinutes: found.runtimeMinutes ?? null,
-                studioOrNetwork: (movie ? found.studio : found.network) || null,
-                releaseDate:
-                  (movie ? found.tmdbReleaseDate : found.firstAired) || null,
-                seasonCount: movie
-                  ? null
-                  : seasons.filter((season) => season.number > 0).length,
-                credits: found.credits ?? [],
-              },
-            });
-          });
-
-        void client
-          .query(
-            movie ? metadataMovieTrailersQuery : metadataSeriesTrailersQuery,
-            { input: movie ? input : { ...input, includeEpisodes: false } },
-          )
-          .toPromise()
-          .then(({ data: trailerData }) => {
-            const found = movie
-              ? trailerData?.metadataMovie
-              : trailerData?.metadataSeries;
-            apply({ trailer: pickDiscoveryTrailer(found?.trailers ?? []) });
-          });
-
-        // Its own request: a gateway that cannot answer it leaves the rest
-        // of the panel as it is.
-        void client
-          .query(
-            movie
-              ? metadataMovieWatchProvidersQuery
-              : metadataSeriesWatchProvidersQuery,
-            { input: movie ? input : { ...input, includeEpisodes: false } },
-          )
-          .toPromise()
-          .then(({ data: watchData }) => {
-            const found = movie
-              ? watchData?.metadataMovie
-              : watchData?.metadataSeries;
-            apply({ watchProviders: found?.watchProviders ?? [] });
-          });
+        if (input) readMetadata(input);
       });
 
     return () => {

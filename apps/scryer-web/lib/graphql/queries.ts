@@ -6026,6 +6026,15 @@ export const metadataMoviePanelQuery = `query MetadataMoviePanel($input: Metadat
     runtimeMinutes
     studio
     tmdbReleaseDate
+    trailers {
+      site
+      key
+      url
+      language
+      name
+      kind
+      official
+    }
     credits {
       kind
       personName
@@ -6050,6 +6059,15 @@ export const metadataSeriesPanelQuery = `query MetadataSeriesPanel($input: Metad
     seasons {
       number
     }
+    trailers {
+      site
+      key
+      url
+      language
+      name
+      kind
+      official
+    }
     credits {
       kind
       personName
@@ -6063,10 +6081,6 @@ export const metadataSeriesPanelQuery = `query MetadataSeriesPanel($input: Metad
   }
 }`;
 
-/**
- * A movie's trailers, asked apart from the panel's facts so that a trailer
- * failure leaves the rest of the panel standing.
- */
 const TITLE_WATCH_PROVIDER_FIELDS = `
     watchProviders {
       providerId
@@ -6081,34 +6095,6 @@ export const metadataMovieWatchProvidersQuery = `query MetadataMovieWatchProvide
 
 export const metadataSeriesWatchProvidersQuery = `query MetadataSeriesWatchProviders($input: MetadataSeriesInput!) {
   metadataSeries(input: $input) {${TITLE_WATCH_PROVIDER_FIELDS}
-  }
-}`;
-
-export const metadataMovieTrailersQuery = `query MetadataMovieTrailers($input: MetadataMovieInput!) {
-  metadataMovie(input: $input) {
-    trailers {
-      site
-      key
-      url
-      language
-      name
-      kind
-      official
-    }
-  }
-}`;
-
-export const metadataSeriesTrailersQuery = `query MetadataSeriesTrailers($input: MetadataSeriesInput!) {
-  metadataSeries(input: $input) {
-    trailers {
-      site
-      key
-      url
-      language
-      name
-      kind
-      official
-    }
   }
 }`;
 
