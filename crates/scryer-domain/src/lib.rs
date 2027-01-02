@@ -2620,7 +2620,7 @@ impl TitleTrailerSite {
     /// The one conversion from the gateway's wire value. A site this build
     /// does not know is `Other`, which still carries a usable link.
     pub fn from_gateway(value: &str) -> Self {
-        match value {
+        match value.trim().to_ascii_lowercase().as_str() {
             "youtube" => Self::Youtube,
             "vimeo" => Self::Vimeo,
             "dailymotion" => Self::Dailymotion,
@@ -2640,7 +2640,7 @@ impl TitleTrailerKind {
     /// The one conversion from the gateway's wire value; a value this build
     /// does not know reads as unstated.
     pub fn from_gateway(value: &str) -> Option<Self> {
-        match value {
+        match value.trim().to_ascii_lowercase().as_str() {
             "trailer" => Some(Self::Trailer),
             "teaser" => Some(Self::Teaser),
             _ => None,
@@ -11177,6 +11177,25 @@ pub fn normalize_tags(tags: &[String]) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_trailer_s_site_and_kind_are_read_whatever_their_case() {
+        for (value, site) in [
+            ("youtube", TitleTrailerSite::Youtube),
+            (" YouTube ", TitleTrailerSite::Youtube),
+            ("Vimeo", TitleTrailerSite::Vimeo),
+            ("DailyMotion", TitleTrailerSite::Dailymotion),
+            ("", TitleTrailerSite::Other),
+            ("elsewhere", TitleTrailerSite::Other),
+        ] {
+            assert_eq!(TitleTrailerSite::from_gateway(value), site, "{value}");
+        }
+        assert_eq!(
+            TitleTrailerKind::from_gateway("Trailer"),
+            Some(TitleTrailerKind::Trailer)
+        );
+        assert_eq!(TitleTrailerKind::from_gateway("featurette"), None);
+    }
+
     mod caller_identity {
         use super::super::{CallerAuthentication, CallerIdentity, CallerKind, User};
 
