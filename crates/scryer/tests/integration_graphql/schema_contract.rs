@@ -1028,8 +1028,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // What a discovery title shows beyond its item adds `discoveryTitleMedia`:
     // 302->303.
     assert!(query_field_names.contains(&"discoveryTitleMedia"));
+    // The count of a lifecycle rule's candidates adds
+    // `lifecycleCandidateCount`: 303->304.
+    assert!(query_field_names.contains(&"lifecycleCandidateCount"));
     assert_eq!(
-        query_field_count, 303,
+        query_field_count, 304,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
