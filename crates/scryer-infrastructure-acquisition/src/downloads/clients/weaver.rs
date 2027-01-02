@@ -3632,6 +3632,7 @@ impl DownloadClient for WeaverDownloadClient {
     async fn completed_download_content(
         &self,
         completed: &CompletedDownload,
+        _folders: &scryer_application::ClientOutputFolders,
     ) -> AppResult<DownloadContent> {
         // Weaver gives every NZB job a folder of its own.
         if completed.client_job_protocol != Some(ClientJobProtocol::Torrent) {
@@ -6060,7 +6061,10 @@ mod tests {
         .await;
         assert_eq!(
             client
-                .completed_download_content(&finished_torrent("/downloads/series"))
+                .completed_download_content(
+                    &finished_torrent("/downloads/series"),
+                    &Default::default()
+                )
                 .await
                 .expect("the file list"),
             DownloadContent::Files {
@@ -6079,7 +6083,10 @@ mod tests {
         .await;
         assert_eq!(
             client
-                .completed_download_content(&finished_torrent("/downloads/series"))
+                .completed_download_content(
+                    &finished_torrent("/downloads/series"),
+                    &Default::default()
+                )
                 .await
                 .expect("the file list"),
             DownloadContent::Files {
@@ -6116,7 +6123,10 @@ mod tests {
             let (_server, client) = completed_files_answer(body).await;
             assert_eq!(
                 client
-                    .completed_download_content(&finished_torrent("/downloads/series"))
+                    .completed_download_content(
+                        &finished_torrent("/downloads/series"),
+                        &Default::default()
+                    )
                     .await
                     .expect("an answer"),
                 expected
@@ -6132,9 +6142,10 @@ mod tests {
         .await;
         assert_eq!(
             client
-                .completed_download_content(&finished_torrent(
-                    "/downloads/series/Synthetic.Show.S01E01-GRP.mkv"
-                ))
+                .completed_download_content(
+                    &finished_torrent("/downloads/series/Synthetic.Show.S01E01-GRP.mkv"),
+                    &Default::default()
+                )
                 .await
                 .expect("an answer"),
             DownloadContent::Own

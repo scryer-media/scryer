@@ -822,8 +822,11 @@ async fn resolve_authorized_manual_import_source(
 ) -> AppResult<CompletedDownload> {
     if let Some(handle) = app.runtime.acquisition.tracked_download_handle.as_ref() {
         match handle.completed_source(identity.clone()).await {
-            Ok(Some(completed)) if completed_download_matches_source(&completed, identity) => {
+            Ok(Some(mut completed)) if completed_download_matches_source(&completed, identity) => {
                 if retained_manual_import_source_is_admitted(app, identity, &completed).await? {
+                    // The row of a download held from import is kept as its
+                    // client reported it.
+                    remap_completed_download_for_client(app, &mut completed).await;
                     return Ok(completed);
                 }
                 return Err(manual_import_source_unavailable());

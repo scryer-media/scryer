@@ -231,7 +231,7 @@ pub(crate) async fn settle_completed_download_path(
     completed: &mut CompletedDownload,
 ) {
     settle_completed_download_location(app, completed).await;
-    settle_completed_download_content(app, completed).await;
+    settle_completed_download_content(app, completed, &crate::ClientOutputFolders::default()).await;
 }
 
 /// Ask the download's client which files at its settled path are the
@@ -240,6 +240,7 @@ pub(crate) async fn settle_completed_download_path(
 pub(crate) async fn settle_completed_download_content(
     app: &AppUseCase,
     completed: &mut CompletedDownload,
+    folders: &crate::ClientOutputFolders,
 ) {
     if matches!(completed.content, DownloadContent::Files { .. })
         || completed.client_id.trim().is_empty()
@@ -251,7 +252,7 @@ pub(crate) async fn settle_completed_download_content(
         .services
         .integrations
         .download_client
-        .completed_download_content(completed)
+        .completed_download_content(completed, folders)
         .await
     {
         Ok(content) => content,

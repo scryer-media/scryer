@@ -715,8 +715,9 @@ impl DownloadClient for FeedbackTimeoutDownloadClient {
     async fn completed_download_content(
         &self,
         completed: &scryer_domain::CompletedDownload,
+        folders: &scryer_application::ClientOutputFolders,
     ) -> AppResult<scryer_domain::DownloadContent> {
-        self.run_feedback_read(self.inner.completed_download_content(completed))
+        self.run_feedback_read(self.inner.completed_download_content(completed, folders))
             .await
     }
 
@@ -2383,6 +2384,22 @@ impl PrioritizedDownloadClientRouter {
         }
 
         Ok(None)
+    }
+
+    /// The folders a client writes finished downloads under, as paths on this
+    /// host; `None` when it does not say.
+    async fn read_output_folders(&self, client_id: &str) -> Option<Arc<[String]>> {
+        match self.get_client_status_for_client_id(client_id).await {
+            Ok(status) => Some(status.remote_output_roots.into()),
+            Err(error) => {
+                debug!(
+                    client_id,
+                    error = %error,
+                    "download client does not say which folders it writes under"
+                );
+                None
+            }
+        }
     }
 
     async fn resolve_client_for_type(
@@ -4249,12 +4266,15 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
     async fn completed_download_content(
         &self,
         completed: &scryer_domain::CompletedDownload,
+        folders: &scryer_application::ClientOutputFolders,
     ) -> AppResult<scryer_domain::DownloadContent> {
         let client_id = completed.client_id.trim();
         let Some(client) = self.resolve_client_for_id(client_id).await? else {
             return Ok(completed.content.clone());
         };
-        let content = client.completed_download_content(completed).await?;
+        let content = client
+            .completed_download_content(completed, folders)
+            .await?;
         // A client whose folder setting for a category makes no job folders,
         // or that reports the folder a download without one was saved in,
         // names its own output folder, which every such download shares.
@@ -4264,21 +4284,19 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         {
             return Ok(content);
         }
-        let status = match self.get_client_status_for_client_id(client_id).await {
-            Ok(status) => status,
-            Err(error) if client.reads_client_status() => return Err(error),
-            Err(error) => {
-                debug!(
-                    client_id,
-                    error = %error,
-                    "download client does not say which folders it writes under"
-                );
-                return Ok(content);
+        let output_folders = folders
+            .of_client(client_id, || self.read_output_folders(client_id))
+            .await;
+        let Some(output_folders) = output_folders else {
+            if client.reads_client_status() {
+                return Err(AppError::Repository(format!(
+                    "download client {client_id} did not say which folders it writes under"
+                )));
             }
+            return Ok(content);
         };
         let dest_dir = Path::new(completed.dest_dir.trim());
-        if status
-            .remote_output_roots
+        if output_folders
             .iter()
             .any(|root| Path::new(root.trim()) == dest_dir)
         {
@@ -4999,6 +5017,8 @@ mod tests {
         /// snapshot carries no completed rows.
         prefetched_completed: Mutex<Option<Vec<scryer_domain::CompletedDownload>>>,
         status: Mutex<DownloadClientStatus>,
+        status_error: Mutex<Option<String>>,
+        status_reads: std::sync::atomic::AtomicUsize,
         paused: Mutex<Vec<String>>,
         resumed: Mutex<Vec<String>>,
         deleted: Mutex<Vec<(String, bool, bool)>>,
@@ -5119,7 +5139,16 @@ mod tests {
             Ok((items, self.prefetched_completed.lock().unwrap().clone()))
         }
 
+        fn reads_client_status(&self) -> bool {
+            true
+        }
+
         async fn get_client_status(&self) -> AppResult<DownloadClientStatus> {
+            self.status_reads
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if let Some(error) = self.status_error.lock().unwrap().clone() {
+                return Err(AppError::Repository(error));
+            }
             Ok(self.status.lock().unwrap().clone())
         }
 
@@ -10407,8 +10436,10 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn a_download_in_the_client_s_own_output_folder_has_no_folder_of_its_own() {
+    /// A router over one client that writes under `/downloads/complete/series`.
+    fn router_with_an_output_folder(
+        client_type: &str,
+    ) -> (Arc<MockDownloadClient>, PrioritizedDownloadClientRouter) {
         let client = Arc::new(MockDownloadClient::default());
         *client.status.lock().unwrap() = DownloadClientStatus {
             remote_output_roots: vec!["/downloads/complete/series/".to_string()],
@@ -10421,19 +10452,23 @@ mod tests {
             });
         let router = PrioritizedDownloadClientRouter::new(
             Arc::new(MockDownloadClientConfigRepository {
-                configs: vec![test_config("client-a", "Client A", "qbittorrent", 0)],
+                configs: vec![test_config("client-a", "Client A", client_type, 0)],
             }),
             Arc::new(MockSettingsRepository::default()),
             null_staged_nzb_store(),
             test_pipeline_limit(),
             Some(plugin_provider),
         );
-        let completed = |dest_dir: &str| scryer_domain::CompletedDownload {
+        (client, router)
+    }
+
+    fn finished_in(client_type: &str, dest_dir: &str) -> scryer_domain::CompletedDownload {
+        scryer_domain::CompletedDownload {
             output_share: None,
             dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             content: scryer_domain::DownloadContent::Own,
             client_job_protocol: None,
-            client_type: "qbittorrent".to_string(),
+            client_type: client_type.to_string(),
             client_id: "client-a".to_string(),
             download_client_item_id: "item-1".to_string(),
             download_id: None,
@@ -10446,8 +10481,35 @@ mod tests {
             parameters: Vec::new(),
             posted_file_names: Vec::new(),
             subtitle_paths: Vec::new(),
-        };
+        }
+    }
 
+    #[tokio::test]
+    async fn a_client_s_output_folders_are_read_once_in_a_pass() {
+        let (client, router) = router_with_an_output_folder("qbittorrent");
+        let reads = || {
+            client
+                .status_reads
+                .load(std::sync::atomic::Ordering::SeqCst)
+        };
+        for (pass, refused) in [false, true].into_iter().enumerate() {
+            *client.status_error.lock().unwrap() = refused.then(|| "no answer".to_string());
+            let folders = scryer_application::ClientOutputFolders::default();
+            for job in ["one", "two", "three"] {
+                let _ = router
+                    .completed_download_content(
+                        &finished_in("qbittorrent", &format!("/downloads/complete/series/{job}")),
+                        &folders,
+                    )
+                    .await;
+            }
+            assert_eq!(reads(), pass + 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_download_in_the_client_s_own_output_folder_has_no_folder_of_its_own() {
+        let (_client, router) = router_with_an_output_folder("qbittorrent");
         for (dest_dir, expected) in [
             (
                 "/downloads/complete/series",
@@ -10460,7 +10522,10 @@ mod tests {
         ] {
             assert_eq!(
                 router
-                    .completed_download_content(&completed(dest_dir))
+                    .completed_download_content(
+                        &finished_in("qbittorrent", dest_dir),
+                        &Default::default()
+                    )
                     .await
                     .expect("an answer"),
                 expected

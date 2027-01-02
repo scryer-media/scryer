@@ -6,6 +6,18 @@ async fn run_category_admission_check(
     is_scryer_origin: bool,
     external_manager: bool,
 ) -> TrackedDownload {
+    run_counted_category_admission_check(category, match_type, is_scryer_origin, external_manager)
+        .await
+        .0
+}
+
+/// The checked download, and how often its client was asked for its files.
+async fn run_counted_category_admission_check(
+    category: Option<&str>,
+    match_type: TitleMatchType,
+    is_scryer_origin: bool,
+    external_manager: bool,
+) -> (TrackedDownload, usize) {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     std::fs::write(
         temp_dir.path().join("Paper.Lantern.2012.1080p.WEB-DL.mkv"),
@@ -23,12 +35,14 @@ async fn run_category_admission_check(
             .parameters
             .push(("DrOnE".to_string(), "true".to_string()));
     }
+    let client = test_download_client_with_completed(completed);
+    let content_calls = client.content_calls.clone();
     let app = build_app_with_download_client(
         vec![build_title("title-1", "Paper Lantern", MediaFacet::Movie)],
         vec![],
         vec![],
         vec![],
-        test_download_client_with_completed(completed),
+        client,
     );
     let mut tracked = build_tracked_download("title-1", "movie", "Paper.Lantern.2012.1080p.WEB-DL");
     tracked.client_item.category = category.map(str::to_string);
@@ -36,7 +50,26 @@ async fn run_category_admission_check(
     tracked.match_type = match_type;
 
     check(&app, &mut tracked).await;
-    tracked
+    (tracked, content_calls.load(Ordering::SeqCst))
+}
+
+#[tokio::test]
+async fn a_client_is_asked_for_files_only_of_a_download_that_is_admitted() {
+    for (category, external_manager, expected) in [
+        (Some("unrelated"), false, 0),
+        (Some("movie"), true, 0),
+        (Some("movie"), false, 1),
+    ] {
+        let (tracked, asked) = run_counted_category_admission_check(
+            category,
+            TitleMatchType::TitleParse,
+            false,
+            external_manager,
+        )
+        .await;
+        assert_eq!(asked, expected, "{category:?} {external_manager}");
+        assert!(tracked.completed_source.is_some(), "{category:?}");
+    }
 }
 
 #[tokio::test]
