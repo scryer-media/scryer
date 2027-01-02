@@ -316,6 +316,10 @@ const en: LocaleDictionary = {
     "The server refused the sign-in to the network share.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "The server has no network share with that name.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "The download client put this download in a folder other downloads may use, and does not say which files belong to it.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "The download client has not said yet which files belong to this download.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "The finished download could not be read.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

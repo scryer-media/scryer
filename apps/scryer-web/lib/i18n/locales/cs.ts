@@ -1343,6 +1343,10 @@ const cs: LocaleDictionary = {
     "Server odmítl přihlášení k síťové sdílené složce.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Server nemá síťovou sdílenou složku s tímto názvem.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Dokončené stahování je ve složce, kterou mohou sdílet i jiná stahování, a klient pro stahování neumí říct, které soubory mu patří.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Klient pro stahování zatím neoznámil, které soubory patří k tomuto stahování.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Dokončené stahování se nepodařilo přečíst.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

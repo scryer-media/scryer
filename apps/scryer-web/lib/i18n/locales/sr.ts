@@ -320,6 +320,10 @@ const sr: LocaleDictionary = {
     "Сервер је одбио пријаву на мрежни дељени ресурс.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Сервер нема мрежни дељени ресурс са тим називом.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Завршено преузимање је у фасцикли коју могу да користе и друга преузимања, а клијент за преузимање не може да наведе које датотеке му припадају.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Клијент за преузимање још није навео које датотеке припадају овом преузимању.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Завршено преузимање није могло да се прочита.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

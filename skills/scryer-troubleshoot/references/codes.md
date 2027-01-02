@@ -321,10 +321,14 @@ download. Null for any other failure.
 - IMPORT_SOURCE_CONNECTION_LOST: the connection dropped during the read
 - IMPORT_SOURCE_SIGN_IN_REFUSED: the server refused the saved account
 - IMPORT_SOURCE_SHARE_NOT_FOUND: the server has no share with that name
+- IMPORT_SOURCE_FOLDER_SHARED: the download is in a folder that other
+  downloads may share, and the client gives no list of its files
+- IMPORT_SOURCE_FILES_NOT_REPORTED: the client has not said yet which files
+  belong to the download
 - IMPORT_SOURCE_UNREADABLE: any other read failure; the message has the detail
 
-ACCESS_DENIED, SIGN_IN_REFUSED and SHARE_NOT_FOUND stop the automatic
-retries: the item is import-blocked until the operator retries the import
+ACCESS_DENIED, SIGN_IN_REFUSED, SHARE_NOT_FOUND and FOLDER_SHARED stop the
+automatic retries: the item is import-blocked until the operator retries the import
 from the queue item. The others keep retrying.
 
 `IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED`: the network share folder a

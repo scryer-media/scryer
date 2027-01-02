@@ -291,6 +291,7 @@ mod tests {
         CompletedDownload {
             output_share,
             dest_dir_origin: DestDirOrigin::Client,
+            content: scryer_domain::DownloadContent::Own,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "weaver".to_owned(),

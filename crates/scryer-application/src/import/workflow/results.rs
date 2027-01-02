@@ -3187,7 +3187,10 @@ async fn run_host_payload_cleanup(
                     .filter_map(|submission| submission.source_title)
                     .next_back();
             }
-            let name_matches_release = target
+            // A folder the client shares between downloads is never the job's.
+            let name_matches_release = completed.content
+                != scryer_domain::DownloadContent::Shared
+                && target
                 .file_name()
                 .and_then(|name| name.to_str())
                 .zip(source_title.as_deref())
@@ -5111,6 +5114,7 @@ mod share_payload_cleanup_tests {
             download: scryer_domain::CompletedDownload {
                 output_share: None,
                 dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                content: scryer_domain::DownloadContent::Own,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "nzbget".into(),

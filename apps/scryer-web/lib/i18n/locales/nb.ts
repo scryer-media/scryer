@@ -323,6 +323,10 @@ const nb: LocaleDictionary = {
     "Serveren avviste påloggingen til nettverksressursen.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Serveren har ingen nettverksressurs med det navnet.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Den fullførte nedlastingen ligger i en mappe som andre nedlastinger også kan bruke, og nedlastingsklienten kan ikke oppgi hvilke filer som er dens.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Nedlastingsklienten har ennå ikke oppgitt hvilke filer som hører til denne nedlastingen.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Den fullførte nedlastingen kunne ikke leses.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

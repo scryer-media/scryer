@@ -3917,6 +3917,10 @@ const ja: LocaleDictionary = {
     "サーバーがネットワーク共有へのサインインを拒否しました。",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "サーバーにその名前のネットワーク共有はありません。",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "完了したダウンロードは他のダウンロードと共有されている可能性のあるフォルダーにあり、ダウンロードクライアントはどのファイルがこのダウンロードのものかを示せません。",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "ダウンロードクライアントは、このダウンロードに属するファイルをまだ報告していません。",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "完了したダウンロードを読み取れませんでした。",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

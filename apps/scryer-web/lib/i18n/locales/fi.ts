@@ -315,6 +315,10 @@ const fi: LocaleDictionary = {
     "Palvelin hylkäsi kirjautumisen verkkojakoon.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Palvelimella ei ole sen nimistä verkkojakoa.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Valmis lataus on kansiossa, jota muutkin lataukset voivat käyttää, eikä latauspalvelu osaa kertoa, mitkä tiedostot kuuluvat sille.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Latauspalvelu ei ole vielä ilmoittanut, mitkä tiedostot kuuluvat tähän lataukseen.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Valmista latausta ei voitu lukea.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

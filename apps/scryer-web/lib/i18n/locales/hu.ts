@@ -320,6 +320,10 @@ const hu: LocaleDictionary = {
     "A kiszolgáló elutasította a bejelentkezést a hálózati megosztásra.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "A kiszolgálón nincs ilyen nevű hálózati megosztás.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "A befejezett letöltés olyan mappában van, amelyet más letöltések is használhatnak, és a letöltőkliens nem tudja megmondani, mely fájlok tartoznak hozzá.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "A letöltőkliens még nem jelezte, mely fájlok tartoznak ehhez a letöltéshez.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "A befejezett letöltés nem olvasható.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

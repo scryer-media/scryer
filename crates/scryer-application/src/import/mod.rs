@@ -22,6 +22,7 @@ pub(crate) mod post_download_gate;
 pub mod post_processing;
 pub(crate) mod refusal;
 pub(crate) mod seeding_gate;
+pub(crate) mod source;
 pub(crate) mod source_fault;
 pub(crate) mod srrdb;
 pub(crate) mod thediscdb;

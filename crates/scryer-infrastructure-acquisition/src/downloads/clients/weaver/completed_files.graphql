@@ -1,0 +1,9 @@
+query CompletedFiles($jobId: Int!, $first: Int!, $after: String) {
+  completedFiles(jobId: $jobId, first: $first, after: $after) {
+    outputDir
+    files {
+      relativePath
+    }
+    nextCursor
+  }
+}

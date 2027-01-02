@@ -3907,6 +3907,10 @@ const it: LocaleDictionary = {
     "Il server ha rifiutato l'accesso con credenziali alla condivisione di rete.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Il server non ha una condivisione di rete con quel nome.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Il download completato si trova in una cartella che altri download possono condividere e il client di download non può indicare quali file gli appartengono.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Il client di download non ha ancora indicato quali file appartengono a questo download.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Impossibile leggere il download completato.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

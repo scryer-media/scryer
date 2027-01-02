@@ -316,6 +316,10 @@ const tr: LocaleDictionary = {
     "Sunucu ağ paylaşımında oturum açmayı reddetti.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Sunucuda bu adda bir ağ paylaşımı yok.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Tamamlanan indirme, başka indirmelerin de kullanabileceği bir klasörde ve indirme istemcisi hangi dosyaların bu indirmeye ait olduğunu söyleyemiyor.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "İndirme istemcisi bu indirmeye hangi dosyaların ait olduğunu henüz bildirmedi.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Tamamlanan indirme okunamadı.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

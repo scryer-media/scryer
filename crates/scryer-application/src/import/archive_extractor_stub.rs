@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::import::source::ImportSource;
 use crate::{AppError, AppResult, ArchiveExtractorPluginProvider};
 
 #[derive(Default)]
@@ -91,14 +92,16 @@ pub(crate) struct DownloadArchiveOutput {
 }
 
 pub(crate) async fn plan_download_extraction(
-    _dir: &Path,
+    _source: impl Into<ImportSource>,
     _is_sample: fn(&Path) -> bool,
     _archive_provider: Option<&Arc<dyn ArchiveExtractorPluginProvider>>,
 ) -> AppResult<Option<PlannedArchiveExtraction>> {
     Ok(None)
 }
 
-pub(crate) async fn download_archive_digest(_dir: &Path) -> AppResult<Option<String>> {
+pub(crate) async fn download_archive_digest(
+    _source: impl Into<ImportSource>,
+) -> AppResult<Option<String>> {
     Ok(None)
 }
 
@@ -171,8 +174,8 @@ pub(crate) fn download_workspace_name(hex: &str) -> String {
     hex.to_string()
 }
 
-pub async fn extract_archives_if_needed(
-    _dir: &Path,
+pub(crate) async fn extract_archives_if_needed(
+    _source: impl Into<ImportSource>,
     _is_sample: fn(&Path) -> bool,
     _destination: Option<ArchiveExtractionDestination>,
     _passwords: &crate::import::archive_passwords::ArchivePasswordCandidates,
@@ -181,8 +184,8 @@ pub async fn extract_archives_if_needed(
     Ok(None)
 }
 
-pub fn archive_extraction_would_be_needed(
-    _dir: &Path,
+pub(crate) fn archive_extraction_would_be_needed(
+    _source: impl Into<ImportSource>,
     _is_sample: fn(&Path) -> bool,
 ) -> AppResult<bool> {
     Ok(false)

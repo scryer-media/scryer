@@ -8,6 +8,7 @@ pub const HISTORY_ITEMS_QUERY: &str = include_str!("weaver/history_items.graphql
 // Weavers that refuse the field are rare.
 pub const HISTORY_ITEM_POSTED_FILE_NAMES_QUERY: &str =
     include_str!("weaver/history_item_posted_file_names.graphql");
+pub const COMPLETED_FILES_QUERY: &str = include_str!("weaver/completed_files.graphql");
 pub const JOBS_COMPAT_QUERY: &str = include_str!("weaver/jobs_compat.graphql");
 pub const SUBMIT_NZB_MUTATION: &str = include_str!("weaver/submit_nzb.graphql");
 pub const SUBMIT_NZB_COMPAT_MUTATION: &str = include_str!("weaver/submit_nzb_compat.graphql");

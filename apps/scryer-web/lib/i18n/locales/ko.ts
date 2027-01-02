@@ -3852,6 +3852,10 @@ const ko: LocaleDictionary = {
     "서버가 네트워크 공유 로그인을 거부했습니다.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "서버에 해당 이름의 네트워크 공유가 없습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "완료된 다운로드가 다른 다운로드와 공유될 수 있는 폴더에 있으며, 다운로드 클라이언트가 어떤 파일이 이 다운로드의 것인지 알려줄 수 없습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "다운로드 클라이언트가 이 다운로드에 속한 파일을 아직 알려주지 않았습니다.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "완료된 다운로드를 읽을 수 없습니다.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

@@ -3801,6 +3801,10 @@ const fr: LocaleDictionary = {
     "Le serveur a refusé l'identification au partage réseau.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Le serveur n'a aucun partage réseau portant ce nom.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Le téléchargement terminé se trouve dans un dossier que d'autres téléchargements peuvent partager, et le client de téléchargement ne peut pas indiquer quels fichiers lui appartiennent.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Le client de téléchargement n'a pas encore indiqué quels fichiers appartiennent à ce téléchargement.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Le téléchargement terminé n'a pas pu être lu.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

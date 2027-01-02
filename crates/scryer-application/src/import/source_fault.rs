@@ -70,6 +70,12 @@ pub fn import_source_fault_sentence(fault: ImportSourceFault) -> &'static str {
         }
         ImportSourceFault::SignInRefused => "The server refused the sign-in to the network share.",
         ImportSourceFault::ShareNotFound => "The server has no network share with that name.",
+        ImportSourceFault::FolderShared => {
+            "The download client put this download in a folder other downloads may use, and does not say which files belong to it."
+        }
+        ImportSourceFault::FilesNotReported => {
+            "The download client has not said yet which files belong to this download."
+        }
         ImportSourceFault::Unreadable => "The finished download could not be read.",
     }
 }
@@ -171,7 +177,16 @@ mod tests {
             assert_eq!(import_source_fault_of(cause), fault);
         }
         let reached: HashSet<_> = causes.iter().map(|(_, fault)| *fault).collect();
-        assert_eq!(reached.len(), ImportSourceFault::ALL.len());
+        // No read of the disk says these two; the download client's answer does.
+        let from_the_client = [
+            ImportSourceFault::FolderShared,
+            ImportSourceFault::FilesNotReported,
+        ];
+        assert!(from_the_client.iter().all(|fault| !reached.contains(fault)));
+        assert_eq!(
+            reached.len() + from_the_client.len(),
+            ImportSourceFault::ALL.len()
+        );
     }
 
     #[test]
@@ -186,6 +201,7 @@ mod tests {
                 ImportSourceFault::AccessDenied,
                 ImportSourceFault::SignInRefused,
                 ImportSourceFault::ShareNotFound,
+                ImportSourceFault::FolderShared,
             ]
         );
     }

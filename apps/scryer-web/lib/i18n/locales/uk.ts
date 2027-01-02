@@ -325,6 +325,10 @@ const uk: LocaleDictionary = {
     "Сервер відхилив вхід до мережевої папки.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "На сервері немає мережевої папки з такою назвою.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Завершене завантаження розташоване в папці, яку можуть використовувати й інші завантаження, а клієнт завантаження не може вказати, які файли належать йому.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Клієнт завантаження ще не повідомив, які файли належать цьому завантаженню.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Не вдалося прочитати завершене завантаження.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

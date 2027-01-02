@@ -2724,6 +2724,7 @@ async fn graphql_download_import_exposes_background_import_blocked_state_from_ca
     let completed = CompletedDownload {
         output_share: None,
         dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+        content: scryer_domain::DownloadContent::Own,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "weaver".to_string(),
@@ -3926,6 +3927,7 @@ async fn drive_unlinked_completed_grab(with_identity: bool, staged: u8) -> Optio
     let completed = CompletedDownload {
         output_share: None,
         dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+        content: scryer_domain::DownloadContent::Own,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "weaver".to_string(),

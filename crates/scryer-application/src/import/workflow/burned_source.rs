@@ -23,6 +23,33 @@ enum BurnedEntryKept {
     NotReached(crate::disk::PathFaultCause),
 }
 
+/// How much of a burned download's folder a cleanup may take.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BurnedScope {
+    /// The folder, when the rejected files lie below it in folders of theirs.
+    JobDirectory,
+    /// The rejected files alone: the folder may hold other downloads.
+    RejectedFiles,
+}
+
+/// [`delete_burned_data_in_scope`] for a folder that is the download's alone.
+#[cfg(test)]
+pub(crate) async fn delete_burned_download_data_with_roots(
+    job_dir: &Path,
+    rejected_sources: &[PathBuf],
+    protected_roots: &[PathBuf],
+    container_roots: &[PathBuf],
+) -> BurnedDataCleanupOutcome {
+    delete_burned_data_in_scope(
+        job_dir,
+        rejected_sources,
+        protected_roots,
+        container_roots,
+        BurnedScope::JobDirectory,
+    )
+    .await
+}
+
 /// Applies the filesystem policy for burned Usenet download data using explicit protected roots.
 ///
 /// What is at each path is read fresh, a link not followed, since it decides
@@ -30,11 +57,12 @@ enum BurnedEntryKept {
 /// rejected file one read and one removal, or for the whole directory the disk
 /// service's tree removal. One more read only where something on a share was
 /// found gone on its removal.
-pub(crate) async fn delete_burned_download_data_with_roots(
+async fn delete_burned_data_in_scope(
     job_dir: &Path,
     rejected_sources: &[PathBuf],
     protected_roots: &[PathBuf],
     container_roots: &[PathBuf],
+    scope: BurnedScope,
 ) -> BurnedDataCleanupOutcome {
     if job_dir.is_empty() {
         return skipped_burned_data_cleanup(job_dir, "job_dir_empty");
@@ -95,9 +123,10 @@ pub(crate) async fn delete_burned_download_data_with_roots(
         return skipped_burned_data_cleanup(job_dir, "job_dir_overlaps_protected_root");
     }
 
-    if rejected_sources_in_job_dir
-        .iter()
-        .any(|source| source.parent() == Some(job_dir))
+    if scope == BurnedScope::RejectedFiles
+        || rejected_sources_in_job_dir
+            .iter()
+            .any(|source| source.parent() == Some(job_dir))
     {
         let mut deleted_files = Vec::new();
         let deleted = delete_existing_rejected_files(
@@ -169,6 +198,23 @@ pub(crate) async fn delete_burned_download_data(
     rejected_sources: &[PathBuf],
 ) -> BurnedDataCleanupOutcome {
     let job_dir = stored_path_to_path_buf(&completed_local.dest_dir);
+    let source = ImportSource::of(completed_local);
+    if source.refusal().is_some() {
+        return skipped_burned_data_cleanup(&job_dir, "job_dir_shared");
+    }
+    // Of a folder other downloads may share, only this one's own rejected
+    // files go.
+    let own_rejected_sources;
+    let (rejected_sources, scope) = if source.lists_files() {
+        own_rejected_sources = rejected_sources
+            .iter()
+            .filter(|path| path.as_path() != job_dir && source.owns(path))
+            .cloned()
+            .collect::<Vec<_>>();
+        (own_rejected_sources.as_slice(), BurnedScope::RejectedFiles)
+    } else {
+        (rejected_sources, BurnedScope::JobDirectory)
+    };
     let library_roots = match app.all_library_root_paths().await {
         Ok(roots) => roots
             .iter()
@@ -215,11 +261,12 @@ pub(crate) async fn delete_burned_download_data(
         );
     }
 
-    delete_burned_download_data_with_roots(
+    delete_burned_data_in_scope(
         &job_dir,
         rejected_sources,
         &protected_roots,
         &container_roots,
+        scope,
     )
     .await
 }

@@ -680,6 +680,8 @@ impl ImportSourceFaultValue {
             ImportSourceFault::ConnectionLost => Self::ConnectionLost,
             ImportSourceFault::SignInRefused => Self::SignInRefused,
             ImportSourceFault::ShareNotFound => Self::ShareNotFound,
+            ImportSourceFault::FolderShared => Self::FolderShared,
+            ImportSourceFault::FilesNotReported => Self::FilesNotReported,
             ImportSourceFault::Unreadable => Self::Unreadable,
         }
     }

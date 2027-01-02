@@ -3919,6 +3919,10 @@ const pt_BR: LocaleDictionary = {
     "O servidor recusou o login no compartilhamento de rede.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "O servidor não tem um compartilhamento de rede com esse nome.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "O download concluído está em uma pasta que outros downloads podem compartilhar, e o cliente de download não consegue informar quais arquivos são dele.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "O cliente de download ainda não informou quais arquivos pertencem a este download.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Não foi possível ler o download concluído.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":

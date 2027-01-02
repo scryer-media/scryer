@@ -770,9 +770,9 @@ pub(super) async fn current_visible_video_file_count(
         }
     };
 
-    let path = std::path::Path::new(&completed.dest_dir);
+    let source = crate::import::source::ImportSource::of(completed);
     let filter_samples = !td.facet.is_movie();
-    crate::import_workflow::find_video_files(path, filter_samples)
+    crate::import_workflow::find_video_files(&source, filter_samples)
         .map_or_default(|files| files.len())
 }
 
@@ -844,7 +844,7 @@ async fn visible_source_files_have_terminal_dispositions_in_scope(
     let is_movie = td.facet.is_movie();
     let filter_samples = !is_movie;
     let mut files = crate::import_workflow::find_video_files(
-        std::path::Path::new(&completed.dest_dir),
+        &crate::import::source::ImportSource::of(completed),
         filter_samples,
     )
     .ok()?;
@@ -960,9 +960,9 @@ pub(super) async fn visible_source_episode_units(
         return SourceVideoEpisodeResolution::Unavailable;
     };
 
-    let path = std::path::Path::new(&completed.dest_dir);
+    let source = crate::import::source::ImportSource::of(&completed);
     let filter_samples = !td.facet.is_movie();
-    let files = match crate::import_workflow::find_video_files(path, filter_samples) {
+    let files = match crate::import_workflow::find_video_files(&source, filter_samples) {
         Ok(files) => files,
         Err(_) => {
             return artifact_source_episode_units(artifacts)

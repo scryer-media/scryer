@@ -614,6 +614,7 @@ pub use disk::capacity::{
 pub use domain_events::DomainEventActor;
 pub use download_client_config::DownloadClientConfigReason;
 pub use download_client_path_mappings::DownloadPathMappingReason;
+pub use download_client_path_mappings::completed_download_path_is_settled_here;
 pub use download_client_path_mappings::{
     DownloadClientRemotePathMapping, RemotePathMappingOutcome,
     apply_remote_path_mappings_to_completed_download, apply_remote_path_mappings_to_status,

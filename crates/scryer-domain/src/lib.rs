@@ -4432,6 +4432,25 @@ pub struct CompletedDownload {
     /// How `dest_dir` was settled.
     #[serde(default)]
     pub dest_dir_origin: DestDirOrigin,
+    /// Which files under `dest_dir` are this download's.
+    #[serde(default)]
+    pub content: DownloadContent,
+}
+
+impl CompletedDownload {
+    /// Whether `dest_dir` ends in the download's own name. Such a folder was
+    /// made for it: a folder several downloads share has a name of its own.
+    pub fn folder_has_its_name(&self) -> bool {
+        let name = self.name.trim();
+        !name.is_empty()
+            && self
+                .dest_dir
+                .trim()
+                .trim_end_matches(['/', '\\'])
+                .rsplit(['/', '\\'])
+                .next()
+                == Some(name)
+    }
 }
 
 /// A finished job's folder on a network share, as the download client names
@@ -4461,6 +4480,26 @@ pub enum DestDirOrigin {
     /// An origin this build does not know, saved by a newer one.
     #[serde(other)]
     Unknown,
+}
+
+/// Which files under a completed download's `dest_dir` belong to it. An import
+/// never reads, and a cleanup never removes, a file outside this.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum DownloadContent {
+    /// `dest_dir`, a file or a folder, is the download's alone.
+    #[default]
+    Own,
+    /// `dest_dir` may hold other downloads' files too. These paths, relative
+    /// to it and naming files or folders, are the download's.
+    Files { paths: Vec<String> },
+    /// `dest_dir` may hold other downloads' files too, and the client cannot
+    /// say which are this one's.
+    Shared,
+    /// Nobody has been able to say yet; also what a form saved by a newer
+    /// build reads as.
+    #[serde(other)]
+    Unsettled,
 }
 
 /// A downloaded file's name on disk and the name it was posted with.
@@ -4778,13 +4817,18 @@ pub enum ImportSourceFault {
     SignInRefused,
     /// The server has no share of that name.
     ShareNotFound,
+    /// The client wrote the download into a folder other downloads use and
+    /// cannot say which files there are this one's.
+    FolderShared,
+    /// The client has not said yet which files are the download's.
+    FilesNotReported,
     /// The source could not be read, for a cause with no code of its own.
     Unreadable,
 }
 
 impl ImportSourceFault {
     /// Every fault, for the tests that keep the codes distinct and worded.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 12] = [
         Self::Missing,
         Self::AccessDenied,
         Self::ShareNotConnected,
@@ -4794,6 +4838,8 @@ impl ImportSourceFault {
         Self::ConnectionLost,
         Self::SignInRefused,
         Self::ShareNotFound,
+        Self::FolderShared,
+        Self::FilesNotReported,
         Self::Unreadable,
     ];
 
@@ -4809,6 +4855,8 @@ impl ImportSourceFault {
             Self::ConnectionLost => "IMPORT_SOURCE_CONNECTION_LOST",
             Self::SignInRefused => "IMPORT_SOURCE_SIGN_IN_REFUSED",
             Self::ShareNotFound => "IMPORT_SOURCE_SHARE_NOT_FOUND",
+            Self::FolderShared => "IMPORT_SOURCE_FOLDER_SHARED",
+            Self::FilesNotReported => "IMPORT_SOURCE_FILES_NOT_REPORTED",
             Self::Unreadable => "IMPORT_SOURCE_UNREADABLE",
         }
     }
@@ -4822,13 +4870,16 @@ impl ImportSourceFault {
     /// waits for them. Any other fault can clear by itself and is retried.
     pub const fn needs_operator(self) -> bool {
         match self {
-            Self::AccessDenied | Self::SignInRefused | Self::ShareNotFound => true,
+            Self::AccessDenied | Self::SignInRefused | Self::ShareNotFound | Self::FolderShared => {
+                true
+            }
             Self::Missing
             | Self::ShareNotConnected
             | Self::HostUnreachable
             | Self::ConnectionRefused
             | Self::TimedOut
             | Self::ConnectionLost
+            | Self::FilesNotReported
             | Self::Unreadable => false,
         }
     }

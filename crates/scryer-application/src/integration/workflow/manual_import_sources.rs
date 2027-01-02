@@ -269,6 +269,9 @@ impl AppUseCase {
             )
         })?;
         let download_root = disk.canonicalize(&completed.dest_dir).await.ok();
+        let download_source = download_root
+            .as_deref()
+            .map(|root| crate::import::source::ImportSource::of(&completed).at(root));
         let mapped_candidate_ids = mappings
             .iter()
             .map(|mapping| mapping.candidate_id.as_str())
@@ -291,6 +294,16 @@ impl AppUseCase {
         }
         for candidate in mapped_candidates {
             let source = crate::stored_paths::stored_path_to_path_buf(&candidate.canonical_path);
+            // A selection made before the client named the download's files
+            // can hold another download's.
+            if download_source.as_ref().is_some_and(|download| {
+                source.starts_with(download.root()) && !download.owns(&source)
+            }) {
+                return Err(AppError::validation_refused(
+                    crate::IntegrationReason::DownloadUnavailable,
+                    "download is no longer available for manual import".to_string(),
+                ));
+            }
             let qualified = crate::import_workflow::qualify_manual_import_video_under_roots(
                 &source,
                 download_root.as_deref(),

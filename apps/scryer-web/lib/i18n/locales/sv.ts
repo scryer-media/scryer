@@ -325,6 +325,10 @@ const sv: LocaleDictionary = {
     "Servern nekade inloggningen till nätverksresursen.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Servern har ingen nätverksresurs med det namnet.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Den slutförda nedladdningen ligger i en mapp som andra nedladdningar också kan använda, och nedladdningsklienten kan inte ange vilka filer som är dess.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Nedladdningsklienten har ännu inte angett vilka filer som hör till den här nedladdningen.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Den slutförda nedladdningen kunde inte läsas.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
