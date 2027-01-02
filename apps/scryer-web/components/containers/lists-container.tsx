@@ -70,6 +70,7 @@ import {
   draftToUpdateInput,
   listParamInput,
   listFilterInput,
+  listSubscriptionFromPayload,
   LIST_SYNC_RUNS_MAX,
   LIST_SYNC_RUNS_SHOWN,
   shownListSyncRuns,
@@ -80,7 +81,12 @@ import {
   listProvidersChanged,
   listTabCountsChanged,
   type AddListExclusionInput,
+  type ListSubscriptionPayload,
 } from "@/lib/utils/lists";
+import {
+  libraryMonitorTypeFromPayload,
+  type LibraryMonitorTypePayload,
+} from "@/lib/utils/default-monitor-type";
 import { useListsReactiveRefresh } from "@/lib/hooks/use-lists-reactive-refresh";
 import { buildListsPath, listsSectionFromPath } from "@/lib/utils/routing";
 
@@ -246,10 +252,11 @@ function ListsContainerBody({
     if (result.error) {
       throw result.error;
     }
-    const loaded =
+    const payload: ListSubscriptionPayload[] =
       (personal
         ? result.data?.myListSubscriptions
         : result.data?.listSubscriptions) ?? [];
+    const loaded = payload.map(listSubscriptionFromPayload);
     setSubscriptions(loaded);
     return loaded;
   }, [client, personal, reads, setSubscriptions]);
@@ -374,8 +381,10 @@ function ListsContainerBody({
             >
           ).map((library) => [library.id, library.settings]),
         );
-        const withSettings = (library: LibraryRecord): LibraryRecord => ({
-          ...library,
+        const withSettings = (
+          library: LibraryMonitorTypePayload,
+        ): LibraryRecord => ({
+          ...libraryMonitorTypeFromPayload(library),
           settings: settingsByLibraryId.get(library.id) ?? null,
         });
         // Libraries and profiles only feed the follow form's routing choices;
@@ -395,15 +404,16 @@ function ListsContainerBody({
                   [
                     ...(optionsResult.data?.requestableLibraries ?? []),
                     ...(optionsResult.data?.manageableLibraries ?? []),
-                  ].map((library: LibraryRecord) => [
+                  ].map((library: LibraryMonitorTypePayload) => [
                     library.id,
                     withSettings(library),
                   ]),
                 ).values(),
               ]
-            : ((optionsResult.data?.libraries ?? []) as LibraryRecord[]).map(
-                withSettings,
-              ),
+            : (
+                (optionsResult.data?.libraries ??
+                  []) as LibraryMonitorTypePayload[]
+              ).map(withSettings),
           qualityProfiles: (optionsResult.data?.qualityProfileSettings
             ?.profiles ?? []) as Array<{
             id: string;
@@ -627,14 +637,16 @@ function ListsContainerBody({
           );
           if (!isCurrent()) return runs;
           if (!background) detailLoadingRef.current = false;
+          const subscription: ListSubscriptionPayload | null =
+            result.data?.listSubscription ?? null;
           setDetail((current) =>
             current?.id !== id
               ? current
               : {
                   id,
                   loading: false,
-                  subscription: (result.data?.listSubscription ??
-                    null) as ListSubscription | null,
+                  subscription:
+                    subscription && listSubscriptionFromPayload(subscription),
                   memberships: (result.data?.listSubscriptionMemberships ??
                     null) as ListMembershipPage | null,
                   runs,

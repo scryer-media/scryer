@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveDefaultMonitorType } from "./default-monitor-type.ts";
+import {
+  parseMonitorType,
+  resolveDefaultMonitorType,
+} from "./default-monitor-type.ts";
 
 test("saved episodic defaults are scoped by the selected library's value", () => {
   assert.equal(
@@ -23,7 +26,11 @@ test("saved episodic defaults are scoped by the selected library's value", () =>
 test("advanced selection and values for the wrong facet cannot become defaults", () => {
   for (const value of ["ADVANCED", "MONITORED", "unknown", ""]) {
     assert.equal(
-      resolveDefaultMonitorType("SERIES", value, "FUTURE_EPISODES"),
+      resolveDefaultMonitorType(
+        "SERIES",
+        parseMonitorType(value),
+        "FUTURE_EPISODES",
+      ),
       "FUTURE_EPISODES",
     );
   }

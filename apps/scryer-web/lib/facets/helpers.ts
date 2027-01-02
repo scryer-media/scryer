@@ -2,7 +2,7 @@ import { resolveDefaultMonitorType } from "../utils/default-monitor-type.ts";
 import { facetById, facetForView } from "./registry.ts";
 import { resolveFacetId } from "./visibility.ts";
 import type { Translate } from "@/components/root/types";
-import type { Facet } from "@/lib/types/titles";
+import type { Facet, MonitorType } from "@/lib/types/titles";
 import type { ViewId } from "@/components/root/types";
 import type { MetadataCatalogMonitorType } from "@/lib/hooks/use-global-search";
 
@@ -29,7 +29,7 @@ export function viewFromFacet(facet: string | null | undefined): ViewId | null {
 
 export function defaultMonitorTypeForFacet(
   facetId: Facet,
-  saved?: string | null,
+  saved?: MonitorType | null,
 ): MetadataCatalogMonitorType {
   return resolveDefaultMonitorType(
     facetId,

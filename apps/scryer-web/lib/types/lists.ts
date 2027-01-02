@@ -1,4 +1,4 @@
-import type { ExternalId, Facet } from "./titles";
+import type { ExternalId, Facet, MonitorType } from "./titles";
 
 export type ListScope = "PUBLIC" | "PERSONAL";
 export type ListMode = "ADD" | "HOLD" | "REQUEST" | "DISCOVER";
@@ -142,7 +142,8 @@ export type ListRoute = {
   libraryId: string;
   qualityProfileId: string | null;
   rootFolderId: string | null;
-  monitorType: string;
+  /** Preserve values from older or newer servers when editing other route fields. */
+  monitorType: MonitorType | { wireValue: string };
   minAvailability: string | null;
   useSeasonFolders: boolean | null;
   releaseNumbering: string | null;
