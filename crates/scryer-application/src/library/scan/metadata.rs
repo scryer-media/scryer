@@ -447,6 +447,9 @@ fn metadata_identity_hint_from_nfo(
 /// only where the plain `Title (Year)` reading gave no title, or gave one that
 /// still starts with the group's tag. A name with an id is searched by the id.
 /// Every other folder is searched by its own text.
+///
+/// A leading bracket followed by the year is the title, not a group:
+/// `[Title] (Year) [1080p]`.
 fn release_named_folder_title(
     folder_name: &str,
     walk: Option<&LibraryTitleWalk>,
@@ -476,10 +479,13 @@ fn release_named_folder_title(
         || parsed.is_dual_audio
         || parsed.is_remux
         || parsed.is_bd_disk;
-    if !has_bracketed_block
-        || !has_release_tags
-        || !crate::helpers::has_usable_release_title_signal(parsed)
-    {
+    if !has_bracketed_block || !has_release_tags {
+        return None;
+    }
+    if let Some(title) = bracketed_title_before_year(folder_name) {
+        return Some(title);
+    }
+    if !crate::helpers::has_usable_release_title_signal(parsed) {
         return None;
     }
     parsed
@@ -487,6 +493,26 @@ fn release_named_folder_title(
         .iter()
         .find_map(|title| normalized_non_empty(Some(title.as_str())))
         .or_else(|| normalized_non_empty(Some(parsed.normalized_title.as_str())))
+}
+
+/// The text of a leading `[...]` that a bracketed year follows directly.
+fn bracketed_title_before_year(folder_name: &str) -> Option<String> {
+    let (title, rest) = folder_name
+        .trim_start()
+        .strip_prefix('[')?
+        .split_once(']')?;
+    let rest = rest.trim_start();
+    let (year, _) = match rest.strip_prefix('(') {
+        Some(rest) => rest.split_once(')')?,
+        None => rest.strip_prefix('[')?.split_once(']')?,
+    };
+    let year = year.trim();
+    (year.len() == 4
+        && year
+            .parse::<u32>()
+            .is_ok_and(|year| (1900..2100).contains(&year)))
+    .then(|| normalized_non_empty(Some(title)))
+    .flatten()
 }
 
 fn metadata_identity_hint_from_filename(
@@ -3175,6 +3201,17 @@ mod tests {
                 "Quiet Lantern (BD 1080p HEVC) [Dual-Audio]",
                 "QUIET LANTERN",
                 None,
+            ),
+            // The brackets belong to the title when the year follows them.
+            (
+                "[Quiet Lantern] (2023) [1080p]",
+                "Quiet Lantern",
+                Some(2023),
+            ),
+            (
+                "[Quiet Lantern] (2023) 1080p WEB-DL x265",
+                "Quiet Lantern",
+                Some(2023),
             ),
         ] {
             assert_eq!(
