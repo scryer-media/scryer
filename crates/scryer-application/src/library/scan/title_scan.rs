@@ -3620,6 +3620,12 @@ impl AppUseCase {
                     .insert(episode_id.clone());
             }
         }
+        // Episodes the series' order has no place for; only a file keeps them.
+        let outside_order_episode_ids = title_episodes
+            .iter()
+            .filter(|episode| episode.is_outside_episode_order())
+            .map(|episode| episode.id.clone())
+            .collect::<std::collections::BTreeSet<_>>();
         // The files linked to an episode before this scan.
         let previously_linked_file_ids = stored_episode_ids_by_file
             .keys()
@@ -4011,14 +4017,23 @@ impl AppUseCase {
                 } else {
                     (None, None)
                 };
-                // Setting an episode order renumbers the episodes, not the files,
-                // so a catalogued file's name may still carry another order's
-                // number. Its stored episodes stand, and a replacement above
-                // is the only thing that changes them.
-                let kept_episode_ids = stored_episode_ids.filter(|_| {
+                // Setting an episode order, or going back to automatic numbering,
+                // renumbers the episodes and not the files, so a catalogued
+                // file's name may still carry another order's number. Its stored
+                // episodes stand, and a replacement above is the only thing that
+                // changes them. Under automatic numbering a name may still add
+                // episodes to the ones it already has, but never names a file's
+                // first other episode.
+                let kept_episode_ids = stored_episode_ids.filter(|stored| {
                     replaced_episode_ids.is_none()
-                        && title.options.effective_release_numbering()
+                        && (title.options.effective_release_numbering()
                             != scryer_domain::ReleaseNumbering::Auto
+                            || (filename_parse.target_series_movie_link_id().is_none()
+                                && (!stored.is_disjoint(&outside_order_episode_ids)
+                                    || !filename_parse
+                                        .target_episodes()
+                                        .iter()
+                                        .any(|episode| stored.contains(&episode.id)))))
                 });
                 let target_episodes = if is_disc_image {
                     Vec::new()
