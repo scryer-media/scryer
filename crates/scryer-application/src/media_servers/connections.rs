@@ -623,6 +623,10 @@ impl AppUseCase {
             .media_server_connections
             .delete(id)
             .await?;
+        self.services
+            .integrations
+            .media_server_edition_items
+            .replace(id, HashMap::new());
         if let Some((overlays, connection)) = &overlays {
             overlays.remove_captures_after_delete(connection).await;
         }

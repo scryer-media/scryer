@@ -120,6 +120,8 @@ pub struct AppIntegrationServices {
     pub(crate) seeding_profiles: Arc<dyn SeedingProfileRepository>,
     pub(crate) subtitle_provider_configs: RuntimeFeature<Arc<dyn SubtitleProviderConfigRepository>>,
     pub(crate) external_identity_verifier: Arc<dyn ExternalIdentityVerifier>,
+    /// Movies a media server holds as several items, from its last full scan.
+    pub(crate) media_server_edition_items: crate::media_servers::EditionItems,
     pub(crate) media_server_connections: Arc<dyn MediaServerConnectionRepository>,
     pub(crate) indexer_stats: Arc<dyn IndexerStatsTracker>,
     pub(crate) upstream_scheduler: Arc<dyn UpstreamScheduler>,
@@ -489,6 +491,7 @@ impl AppServices {
                 external_identity_verifier: Arc::new(
                     null_repositories::NullExternalIdentityVerifier,
                 ),
+                media_server_edition_items: Default::default(),
                 media_server_connections: Arc::new(
                     null_repositories::NullMediaServerConnectionRepository,
                 ),

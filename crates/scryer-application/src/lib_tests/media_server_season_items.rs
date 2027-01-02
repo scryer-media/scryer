@@ -273,6 +273,7 @@ fn series_item() -> MediaServerCatalogItem {
         season_number: None,
         episode_number: None,
         episode_number_end: None,
+        file_names: Vec::new(),
     }
 }
 
@@ -291,6 +292,7 @@ fn episode_item(
         season_number: Some(season),
         episode_number: Some(number),
         episode_number_end: None,
+        file_names: Vec::new(),
     }
 }
 
@@ -1051,4 +1053,102 @@ async fn a_linked_user_who_cannot_view_the_library_gets_no_episode_links() {
             .await,
         Err(AppError::UnauthorizedReason { .. })
     );
+}
+
+fn edition_item(id: &str, tmdb: &str, file_name: &str) -> MediaServerCatalogItem {
+    MediaServerCatalogItem {
+        kind: MediaServerCatalogItemKind::Movie,
+        provider_item_id: id.to_string(),
+        external_ids: vec![ExternalId::new("tmdb", tmdb)],
+        file_names: vec![file_name.to_string()],
+        ..series_item()
+    }
+}
+
+/// A movie with editions gets one link per server, and no stored mapping:
+/// lifecycle safety reads the mapping as the whole movie.
+#[tokio::test]
+async fn a_movie_with_several_editions_links_to_the_one_with_the_primary_file() {
+    const MOVIE_ID: &str = "movie-harbor";
+    let mut fixture = fixture(MediaServerProvider::Plex).await;
+    let files = Arc::new(MockMediaFileRepo::default());
+    fixture.app = fixture.app.with_test_overrides({
+        let files = files.clone();
+        |services| {
+            services
+                .with_media_files(files)
+                .with_external_account_store(Arc::new(StubExternalAccounts {
+                    accounts: vec![scryer_domain::UserExternalAccount {
+                        provider: scryer_domain::ExternalAccountProvider::Plex,
+                        ..link("linked-viewer", CONNECTION_ID, "srv-user-1")
+                    }],
+                }))
+        }
+    });
+    let mut movie = make_due_hydration_title(MOVIE_ID, MediaFacet::Movie, 0);
+    movie.external_ids = vec![ExternalId::new("tmdb", "900")];
+    fixture
+        .app
+        .services
+        .catalog
+        .titles
+        .create_or_get_existing(movie)
+        .await
+        .expect("seed movie");
+    let viewer = library_viewer(
+        "linked-viewer",
+        Some(&scryer_domain::default_library_id_for_facet(
+            &MediaFacet::Movie,
+        )),
+    );
+    let scanned_link = async |catalog: Vec<MediaServerCatalogItem>| {
+        fixture.server.serve(catalog);
+        fixture
+            .app
+            .refresh_media_server_playback_mappings_for_connection(&fixture.connection)
+            .await
+            .expect("full scan");
+        fixture
+            .app
+            .media_server_playback_links(&viewer, MediaServerPlaybackEntityKind::Title, MOVIE_ID)
+            .await
+            .expect("links")
+            .into_iter()
+            .map(|link| link.href.rsplit("%2F").next().unwrap_or("").to_string())
+            .collect::<Vec<_>>()
+    };
+    let editions = || {
+        vec![
+            edition_item("71", "900", "Harbor {edition-Theatrical}.mkv"),
+            edition_item("72", "900", "Harbor {edition-Directors Cut}.mkv"),
+            edition_item("73", "901", "Another Film.mkv"),
+        ]
+    };
+
+    // No file known: the first edition the server lists.
+    assert_eq!(scanned_link(editions()).await, ["71"]);
+    assert_eq!(
+        fixture.mappings.count(MediaServerPlaybackEntityKind::Title),
+        0
+    );
+
+    files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: MOVIE_ID.to_string(),
+            file_path: "/movies/Harbor/Harbor {edition-Directors Cut}.mkv".to_string(),
+            ..Default::default()
+        })
+        .await
+        .expect("seed file");
+    assert_eq!(scanned_link(editions()).await, ["72"]);
+
+    // One edition left is the whole movie again; none left has no link.
+    let mut catalog = editions();
+    catalog.remove(1);
+    assert_eq!(scanned_link(catalog).await, ["71"]);
+    assert_eq!(
+        fixture.mappings.count(MediaServerPlaybackEntityKind::Title),
+        1
+    );
+    assert!(scanned_link(Vec::new()).await.is_empty());
 }

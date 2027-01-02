@@ -6680,6 +6680,9 @@ pub struct MediaServerCatalogItem {
     pub season_number: Option<i32>,
     pub episode_number: Option<i32>,
     pub episode_number_end: Option<i32>,
+    /// Names, without folders, of the files a movie item plays, when the
+    /// payload lists them.
+    pub file_names: Vec<String>,
 }
 
 #[async_trait]

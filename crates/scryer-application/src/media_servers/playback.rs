@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, PoisonError, RwLock};
 
 use scryer_domain::{
     ExternalAccountStatus, MediaServerConnection, MediaServerPlaybackEntityKind,
@@ -21,6 +22,46 @@ pub struct MediaServerPlaybackLink {
     /// Address that opens the item in the provider's own app on the device,
     /// for a provider whose app takes one.
     pub app_href: Option<String>,
+}
+
+/// The item a playback link opens for each movie that a media server holds as
+/// several items, by connection and title id.
+///
+/// The stored mapping stands for the whole title: lifecycle safety and watch
+/// signals read it, so a movie with several items has none. A link only has to
+/// open the movie, so its item is kept apart from the mapping. Each full scan
+/// replaces its connection's entries, and the first one runs at start-up. Only
+/// movies with several items have an entry.
+#[derive(Clone, Default)]
+pub(crate) struct EditionItems(Arc<RwLock<HashMap<String, HashMap<String, String>>>>);
+
+impl EditionItems {
+    pub(crate) fn replace(&self, connection_id: &str, items: HashMap<String, String>) {
+        let mut connections = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        if items.is_empty() {
+            connections.remove(connection_id);
+        } else {
+            connections.insert(connection_id.to_string(), items);
+        }
+    }
+
+    /// `(connection id, title id, provider item id)` of every entry for
+    /// `title_ids`.
+    fn for_titles<'a>(
+        &self,
+        title_ids: impl Iterator<Item = &'a str> + Clone,
+    ) -> Vec<(String, String, String)> {
+        let connections = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        connections
+            .iter()
+            .flat_map(|(connection_id, items)| {
+                title_ids.clone().filter_map(move |title_id| {
+                    let item_id = items.get(title_id)?;
+                    Some((connection_id.clone(), title_id.to_string(), item_id.clone()))
+                })
+            })
+            .collect()
+    }
 }
 
 /// Where one provider item opens: in a browser, and in the provider's app.
@@ -149,6 +190,33 @@ impl AppUseCase {
             .media_server_connections
             .list_playback_items_for_entities(&entities)
             .await?;
+        let mut mappings = mappings
+            .into_iter()
+            .map(|item| {
+                (
+                    (item.connection_id, item.entity_kind, item.entity_id),
+                    item.provider_item_id,
+                )
+            })
+            .collect::<HashMap<_, _>>();
+        let title_ids = entities
+            .iter()
+            .filter(|(kind, _)| *kind == MediaServerPlaybackEntityKind::Title)
+            .map(|(_, title_id)| title_id.as_str());
+        for (connection_id, title_id, item_id) in self
+            .services
+            .integrations
+            .media_server_edition_items
+            .for_titles(title_ids)
+        {
+            mappings
+                .entry((
+                    connection_id,
+                    MediaServerPlaybackEntityKind::Title,
+                    title_id,
+                ))
+                .or_insert(item_id);
+        }
         if mappings.is_empty() {
             return Ok(HashMap::new());
         }
@@ -165,14 +233,14 @@ impl AppUseCase {
 
         let mut links_by_entity =
             HashMap::<(MediaServerPlaybackEntityKind, String), Vec<MediaServerPlaybackLink>>::new();
-        for mapping in mappings {
+        for ((connection_id, entity_kind, entity_id), provider_item_id) in mappings {
             let Some(link) = (|| {
-                let connection = connections.get(&mapping.connection_id)?;
+                let connection = connections.get(&connection_id)?;
                 if !is_eligible_playback_connection(connection, &active_account_connections) {
                     return None;
                 }
                 let PlaybackHrefs { href, app_href } =
-                    playback_hrefs(connection, &mapping.provider_item_id)?;
+                    playback_hrefs(connection, &provider_item_id)?;
                 Some(MediaServerPlaybackLink {
                     connection_id: connection.id.clone(),
                     display_name: connection.display_name.clone(),
@@ -184,7 +252,7 @@ impl AppUseCase {
                 continue;
             };
             links_by_entity
-                .entry((mapping.entity_kind, mapping.entity_id))
+                .entry((entity_kind, entity_id))
                 .or_default()
                 .push(link);
         }

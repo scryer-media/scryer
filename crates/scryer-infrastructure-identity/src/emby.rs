@@ -1893,6 +1893,7 @@ fn catalog_item(row: CatalogRow) -> Option<MediaServerCatalogItem> {
         season_number: row.parent_index_number.get().map(|value| value as i32),
         episode_number: row.index_number.get().map(|value| value as i32),
         episode_number_end: row.index_number_end.get().map(|value| value as i32),
+        file_names: Vec::new(),
     })
 }
 

@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::path::Path;
 use std::time::Duration;
 
 use chrono::Utc;
@@ -523,7 +524,7 @@ impl AppUseCase {
             .scan_media_server_catalog(connection)
             .await?;
         let catalog = CatalogIndex::build(catalog).await?;
-        let mappings = self
+        let (mappings, edition_items) = self
             .playback_mappings_for_catalog(connection, &catalog)
             .await?;
         let count = mappings.len();
@@ -535,6 +536,10 @@ impl AppUseCase {
             .media_server_connections
             .replace_playback_items_for_connection(&connection.id, mappings)
             .await?;
+        self.services
+            .integrations
+            .media_server_edition_items
+            .replace(&connection.id, edition_items);
         self.request_episode_item_pushes(&overlay_titles);
         Ok(count)
     }
@@ -649,11 +654,13 @@ impl AppUseCase {
         }
     }
 
+    /// The mappings of a full catalog and, by title id, the item to open for
+    /// each movie the catalog holds as several items.
     async fn playback_mappings_for_catalog(
         &self,
         connection: &MediaServerConnection,
         catalog: &CatalogIndex,
-    ) -> AppResult<Vec<MediaServerPlaybackItem>> {
+    ) -> AppResult<(Vec<MediaServerPlaybackItem>, HashMap<String, String>)> {
         // Playback mapping matches a title to a provider item by name, year and
         // facet, so this all-title read skips the canonical-tag hydration.
         let titles = self
@@ -669,6 +676,7 @@ impl AppUseCase {
             .await?;
         let now = Utc::now();
         let mut mappings = Vec::new();
+        let mut edition_items = HashMap::new();
 
         // Titles are matched a page at a time, and the episodes of a page's
         // matched series are read in one batched statement.
@@ -687,6 +695,15 @@ impl AppUseCase {
                 })
                 .map(|(title, _, _)| title.id.clone())
                 .collect::<Vec<_>>();
+            let editions = matched
+                .iter()
+                .filter(|(_, kind, item)| {
+                    *kind == MediaServerCatalogItemKind::Movie && item.is_none()
+                })
+                .map(|(title, _, _)| (title.id.as_str(), catalog.movie_editions(title)))
+                .filter(|(_, items)| !items.is_empty())
+                .collect::<Vec<_>>();
+            edition_items.extend(self.edition_items_to_open(editions).await?);
             let mut episodes_by_title = HashMap::<String, Vec<scryer_domain::Episode>>::new();
             if !series_ids.is_empty() {
                 for episode in self
@@ -740,7 +757,53 @@ impl AppUseCase {
                 seasons.push_into(&mut mappings, connection, now);
             }
         }
-        Ok(mappings)
+        Ok((mappings, edition_items))
+    }
+
+    /// The item that plays each title's primary file, the main quality
+    /// profile's before an added one's; the first item the server listed when
+    /// none names it. One read for all `editions`.
+    async fn edition_items_to_open(
+        &self,
+        editions: Vec<(&str, Vec<&MediaServerCatalogItem>)>,
+    ) -> AppResult<Vec<(String, String)>> {
+        if editions.is_empty() {
+            return Ok(Vec::new());
+        }
+        let title_ids = editions
+            .iter()
+            .map(|(title_id, _)| title_id.to_string())
+            .collect::<Vec<_>>();
+        let mut primary_files = HashMap::<String, Vec<(bool, String)>>::new();
+        for file in self
+            .services
+            .library
+            .media_files
+            .list_media_file_summaries_for_titles(&title_ids)
+            .await?
+        {
+            let name = Path::new(&file.file_path).file_name();
+            if let Some(name) = name.and_then(|name| name.to_str())
+                && file.role.is_primary()
+            {
+                primary_files
+                    .entry(file.title_id)
+                    .or_default()
+                    .push((!file.profile_slot.is_main(), name.to_string()));
+            }
+        }
+        Ok(editions
+            .into_iter()
+            .filter_map(|(title_id, items)| {
+                let mut files = primary_files.remove(title_id).unwrap_or_default();
+                files.sort_by_key(|(added, _)| *added);
+                let item = files
+                    .iter()
+                    .find_map(|(_, name)| items.iter().find(|item| item.file_names.contains(name)))
+                    .or_else(|| items.first())?;
+                Some((title_id.to_string(), item.provider_item_id.clone()))
+            })
+            .collect())
     }
 
     async fn playback_mappings_for_catalog_entities(
@@ -1048,6 +1111,15 @@ impl CatalogIndex {
         ids: &[ExternalId],
         kind: MediaServerCatalogItemKind,
     ) -> Option<usize> {
+        self.unique_position(self.title_match_positions(ids, kind))
+    }
+
+    /// Every item the ids match, in catalog order.
+    fn title_match_positions(
+        &self,
+        ids: &[ExternalId],
+        kind: MediaServerCatalogItemKind,
+    ) -> Vec<usize> {
         let expected = ids
             .iter()
             .map(|id| (normalize_source(&id.source), normalize_value(&id.value)))
@@ -1072,9 +1144,35 @@ impl CatalogIndex {
         };
         let tmdb = positions_for(true);
         if !tmdb.is_empty() {
-            return self.unique_position(tmdb);
+            return tmdb;
         }
-        self.unique_position(positions_for(false))
+        positions_for(false)
+    }
+
+    /// The items of a movie the server holds as several, in catalog order:
+    /// all of them carry one id of the title. Empty when the matched items
+    /// have no id in common, which could be different movies.
+    fn movie_editions(&self, title: &Title) -> Vec<&MediaServerCatalogItem> {
+        let positions = self.title_match_positions(
+            &title_external_ids(title),
+            MediaServerCatalogItemKind::Movie,
+        );
+        let share_an_id = title_external_ids(title).iter().any(|id| {
+            self.by_external_id
+                .get(&(
+                    MediaServerCatalogItemKind::Movie,
+                    normalize_source(&id.source),
+                    normalize_value(&id.value),
+                ))
+                .is_some_and(|found| *found == positions)
+        });
+        if !share_an_id {
+            return Vec::new();
+        }
+        positions
+            .into_iter()
+            .map(|position| &self.items[position])
+            .collect()
     }
 
     fn episode_match(
@@ -1204,6 +1302,7 @@ mod tests {
             season_number: None,
             episode_number: None,
             episode_number_end: None,
+            file_names: Vec::new(),
         }
     }
 

@@ -1975,6 +1975,22 @@ lenient_object! {
         parent_rating_key: Id = "parentRatingKey",
         parent_index: Signed = "parentIndex",
         index: Signed = "index",
+        media: List<Object<PlexMedia>> = "Media",
+    }
+}
+
+lenient_object! {
+    /// One version of an entry: a quality of the same edition.
+    #[derive(Debug)]
+    struct PlexMedia (exact) {
+        parts: List<Object<PlexPart>> = "Part",
+    }
+}
+
+lenient_object! {
+    #[derive(Debug)]
+    struct PlexPart (exact) {
+        file: Text = "file",
     }
 }
 
@@ -2011,7 +2027,23 @@ fn plex_catalog_item(entry: PlexEntry) -> Option<MediaServerCatalogItem> {
         season_number: entry.parent_index.get().map(|value| value as i32),
         episode_number: entry.index.get().map(|value| value as i32),
         episode_number_end: None,
+        file_names: if kind == MediaServerCatalogItemKind::Movie {
+            plex_file_names(entry.media)
+        } else {
+            Vec::new()
+        },
     })
+}
+
+/// The server may run on Windows, so either separator ends a folder.
+fn plex_file_names(media: List<Object<PlexMedia>>) -> Vec<String> {
+    media
+        .into_inner()
+        .into_iter()
+        .flat_map(|version| version.into_inner().parts.into_inner())
+        .filter_map(|part| part.into_inner().file.into_inner())
+        .filter_map(|path| path.rsplit(['/', '\\']).next().map(str::to_string))
+        .collect()
 }
 
 fn plex_provider_ids(guids: List<Object<PlexGuid>>) -> Vec<ExternalId> {
@@ -2151,6 +2183,25 @@ mod tests {
         assert_eq!(item.season_provider_item_id.as_deref(), Some("season-3"));
         assert_eq!(item.season_number, Some(2));
         assert_eq!(item.episode_number, Some(4));
+    }
+
+    #[test]
+    fn a_plex_movie_names_the_files_of_every_version() {
+        let item = plex_catalog_item(plex_entry(json!({
+            "type": "movie",
+            "ratingKey": "42",
+            "Media": [
+                { "Part": [{ "file": "/movies/Sample Film/Sample Film - 1080p.mkv" }] },
+                { "Part": [{ "file": "D:\\Movies\\Sample Film\\Sample Film - 2160p.mkv" }] },
+                { "Part": [{}] }
+            ]
+        })))
+        .expect("movie should parse");
+
+        assert_eq!(
+            item.file_names,
+            ["Sample Film - 1080p.mkv", "Sample Film - 2160p.mkv"]
+        );
     }
 
     #[test]
