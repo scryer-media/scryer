@@ -67,6 +67,16 @@ pub(crate) fn activity_event_from_domain_event(event: &DomainEvent) -> Option<Ac
                 data.episode_ids.len()
             ),
         ),
+        DomainEventPayload::MediaFileReleaseRecorded(data) => (
+            ActivityKind::TitleUpdated,
+            ActivitySeverity::Info,
+            format!(
+                "Recorded the release of {} file{} already in the library for '{}'.",
+                data.file_paths.len(),
+                if data.file_paths.len() == 1 { "" } else { "s" },
+                data.title.title_name
+            ),
+        ),
         DomainEventPayload::FilmFileLinked(data) => (
             ActivityKind::TitleUpdated,
             ActivitySeverity::Info,
@@ -395,6 +405,7 @@ pub(crate) fn activity_event_from_domain_event(event: &DomainEvent) -> Option<Ac
 
     let episode_ids = match &event.payload {
         DomainEventPayload::ImportCompleted(data) => data.episode_ids.clone(),
+        DomainEventPayload::MediaFileReleaseRecorded(data) => data.episode_ids.clone(),
         _ => Vec::new(),
     };
     let release_name = match &event.payload {
@@ -958,6 +969,37 @@ pub(crate) fn title_history_record_from_domain_event(
             (data.previous_path != data.file_path).then(|| data.previous_path.clone()),
             Some(data.file_path.clone()),
         ),
+        // The row that says which release the library's file came from, listed
+        // with the imports: the download it names did settle there.
+        DomainEventPayload::MediaFileReleaseRecorded(data) => (
+            Some(data.title.title_name.clone()),
+            Some(data.title.facet.clone()),
+            TitleHistoryEventType::Imported,
+            data.source_title
+                .clone()
+                .or_else(|| data.source_path.clone())
+                .or_else(|| data.file_paths.first().cloned()),
+            data.source_title
+                .clone()
+                .or_else(|| data.source_path.clone())
+                .or_else(|| data.file_paths.first().cloned()),
+            data.source_system.clone(),
+            data.source_ref.clone(),
+            None,
+            data.quality.clone(),
+            None,
+            None,
+            None,
+            data.import_id.clone(),
+            None,
+            false,
+            None,
+            None,
+            data.source_path.clone(),
+            (data.file_paths.len() == 1)
+                .then(|| data.file_paths.first().cloned())
+                .flatten(),
+        ),
         DomainEventPayload::TitleRematched(_) => (
             None,
             event.facet.clone(),
@@ -1232,7 +1274,8 @@ pub(crate) fn history_event_from_domain_event(event: &DomainEvent) -> Option<His
         DomainEventPayload::TitleAdded(_) => EventType::TitleAdded,
         DomainEventPayload::TitleUpdated(_) => EventType::TitleUpdated,
         DomainEventPayload::TitleRematched(_) => EventType::TitleUpdated,
-        DomainEventPayload::MediaFileReassigned(_) => EventType::TitleUpdated,
+        DomainEventPayload::MediaFileReassigned(_)
+        | DomainEventPayload::MediaFileReleaseRecorded(_) => EventType::TitleUpdated,
         DomainEventPayload::FilmFileLinked(_)
         | DomainEventPayload::FilmFileLinkBroken(_)
         | DomainEventPayload::FilmFileLinkCleared(_) => EventType::TitleUpdated,
@@ -1320,6 +1363,7 @@ fn event_episode_ids(event: &DomainEvent) -> Vec<String> {
         DomainEventPayload::ImportRejected(data) => data.episode_ids.iter(),
         DomainEventPayload::MediaFileAnalyzed(data) => data.episode_ids.iter(),
         DomainEventPayload::MediaFileRenamed(data) => data.episode_ids.iter(),
+        DomainEventPayload::MediaFileReleaseRecorded(data) => data.episode_ids.iter(),
         DomainEventPayload::MediaFileReassigned(data) => {
             for episode_id in data
                 .previous_episode_ids
@@ -1904,6 +1948,7 @@ mod tests {
                 activity.episode_ids,
                 match &domain_event.payload {
                     DomainEventPayload::ImportCompleted(data) => data.episode_ids.clone(),
+                    DomainEventPayload::MediaFileReleaseRecorded(data) => data.episode_ids.clone(),
                     _ => Vec::new(),
                 },
                 "fixture {index} import episode context changed"

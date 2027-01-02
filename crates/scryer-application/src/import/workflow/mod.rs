@@ -36,8 +36,8 @@ use chrono::{DateTime, Utc};
 use scryer_domain::{
     Collection, CollectionType, CompletedDownload, DestDirOrigin, DomainEventPayload,
     DownloadQueueItem, Id, ImportCompletedEventData, ImportDecision, ImportErrorCode, ImportRecord,
-    ImportResult, ImportSkipReason, ImportStatus, ImportType, MediaFacet, PostedFileName, Title,
-    TrackedDownloadState, User,
+    ImportResult, ImportSkipReason, ImportStatus, ImportType, MediaFacet,
+    MediaFileReleaseRecordedEventData, PostedFileName, Title, TrackedDownloadState, User,
 };
 // Only a standalone library suffix makes an import candidate, the same list
 // library scans catalog; probe-only suffixes and disc companions never do.

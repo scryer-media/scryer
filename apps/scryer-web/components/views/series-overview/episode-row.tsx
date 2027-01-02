@@ -46,6 +46,7 @@ import type { DownloadQueueItem } from "@/lib/types/download-queue";
 import {
   episodeDisplayNumber,
   episodeDisplayTitle,
+  episodeSearchScope,
   formatDate,
   seasonHeading,
   formatFileSize,
@@ -200,7 +201,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
   initiallyOpen,
   isMobile,
   onLoadEpisodeDetail,
-  onAutoSearchEpisode,
+  onAutoSearchEpisode: onAutoSearchNumberedEpisode,
   onClearReleaseBlocklistEntry,
   onDeleteFile,
   onMakePrimaryFile,
@@ -210,7 +211,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
   onQueueFromEpisodeSearch,
   onQueueAdditionalFromEpisodeSearch,
   onRefreshSubtitles,
-  onRunEpisodeSearch,
+  onRunEpisodeSearch: onRunNumberedEpisodeSearch,
   onSetEpisodeMonitored,
   onToggleSelected,
   selected = false,
@@ -225,6 +226,14 @@ export const EpisodeRow = React.memo(function EpisodeRow({
   primaryMovieFileUpdatingId = null,
 }: EpisodeRowProps) {
   const t = useTranslate();
+  const searchable =
+    episodeSearchScope(episode, collection.collectionIndex) !== null;
+  const onAutoSearchEpisode = searchable
+    ? onAutoSearchNumberedEpisode
+    : undefined;
+  const onRunEpisodeSearch = searchable
+    ? onRunNumberedEpisodeSearch
+    : undefined;
   const displayNumber = episodeDisplayNumber(episode);
   const officialNumberTooltip = displayNumber.official
     ? t("seriesOverview.officialEpisodeNumber", {

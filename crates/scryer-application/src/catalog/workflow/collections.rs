@@ -289,6 +289,7 @@ impl AppUseCase {
                 seasons,
                 episodes,
                 official_episodes: None,
+                created_unmonitored: &HashSet::new(),
                 anime_mappings,
                 anime_movies,
                 movie_metadata: &HashMap::new(),
@@ -302,6 +303,7 @@ impl AppUseCase {
             seasons,
             episodes,
             official_episodes,
+            created_unmonitored,
             anime_mappings,
             anime_movies,
             movie_metadata,
@@ -680,6 +682,7 @@ impl AppUseCase {
                 .and_then(|id| existing_collections_by_id.get(id))
                 .is_some_and(|collection| !collection.monitored);
             let episode_monitored = if collection_unmonitored
+                || created_unmonitored.contains(&ep.tvdb_id)
                 || (skip_filler && ep.is_filler)
                 || (skip_recap && ep.is_recap)
             {
@@ -993,6 +996,8 @@ struct SeriesCatalogMetadata<'a> {
     /// The same series in official numbers, which the anime data uses. `None`
     /// when `episodes` are numbered officially themselves.
     official_episodes: Option<&'a [EpisodeMetadata]>,
+    /// Episodes, by TVDB id, that start unmonitored when this creates them.
+    created_unmonitored: &'a HashSet<i64>,
     anime_mappings: &'a [AnimeMapping],
     anime_movies: &'a [AnimeMovie],
     movie_metadata: &'a HashMap<i64, crate::MovieMetadata>,

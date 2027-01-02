@@ -148,6 +148,21 @@ export function hasEpisodeLayout(episode: CollectionEpisode) {
 }
 
 /**
+ * The season and episode to search releases for, or null when the episode has
+ * no number in the order the series follows: nothing can be searched then.
+ */
+export function episodeSearchScope(
+  episode: Pick<CollectionEpisode, "seasonNumber" | "episodeNumber">,
+  collectionIndex?: string | null,
+) {
+  const digits = (value: string | null | undefined) =>
+    value?.replace(/\D+/g, "") || null;
+  const season = digits(episode.seasonNumber) ?? digits(collectionIndex);
+  const number = digits(episode.episodeNumber);
+  return season && number ? { season, episode: number } : null;
+}
+
+/**
  * Orders a season's episodes newest first, by their official number. A
  * community layout splits an official season into consecutive runs, so this
  * is also newest first by layout, and an episode aired after the last laid-out

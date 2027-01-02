@@ -4547,6 +4547,11 @@ async fn execute_manual_import_with_release_evidence_inner(
     // Indexes into `results` of files whose importer already emitted Import
     // Complete for them; the manual-level event covers only the rest.
     let mut self_notified_results: HashSet<usize> = HashSet::new();
+    // Files the library already held: nothing was placed for them. Those that
+    // got their release details from this import are reported as that.
+    let mut present_results: HashSet<usize> = HashSet::new();
+    let mut recorded_paths: Vec<String> = Vec::new();
+    let mut recorded_episode_ids: Vec<String> = Vec::new();
     // How each file this manual import landed was placed, by its index into
     // `results`.
     let mut result_placements: HashMap<usize, scryer_domain::ImportFilePlacement> = HashMap::new();
@@ -5024,6 +5029,22 @@ async fn execute_manual_import_with_release_evidence_inner(
                         )
                         .await?;
                     }
+                    // No file was placed, so the import's own report leaves
+                    // this one out.
+                    present_results.insert(results.len());
+                    if let Some(present) = already_present_destination
+                        .as_ref()
+                        .filter(|present| present.newly_recorded)
+                    {
+                        recorded_paths.push(present.path.clone());
+                        append_unique_episode_ids(
+                            &mut recorded_episode_ids,
+                            &mapped_episode_ids
+                                .iter()
+                                .map(|id| id.to_string())
+                                .collect::<Vec<_>>(),
+                        );
+                    }
                     results.push(manual_import_file_result(
                         mapping,
                         true,
@@ -5119,7 +5140,11 @@ async fn execute_manual_import_with_release_evidence_inner(
         results
             .iter()
             .enumerate()
-            .filter(|(index, result)| result.success && !self_notified_results.contains(index))
+            .filter(|(index, result)| {
+                result.success
+                    && !self_notified_results.contains(index)
+                    && !present_results.contains(index)
+            })
             .map(|(_, result)| result)
     };
     let imported_updates: Vec<scryer_domain::MediaPathUpdate> = upgrade_deleted_paths
@@ -5201,6 +5226,29 @@ async fn execute_manual_import_with_release_evidence_inner(
                     })
                     .filter_map(|index| result_placements.remove(&index))
                     .collect(),
+                profile_slot: release_evidence.profile_slot().clone(),
+            }),
+        ))
+        .await?;
+    }
+    if !recorded_paths.is_empty() {
+        app.append_domain_event(new_title_domain_event(
+            actor,
+            &title,
+            DomainEventPayload::MediaFileReleaseRecorded(MediaFileReleaseRecordedEventData {
+                title: title_context_snapshot(&title),
+                file_paths: recorded_paths,
+                import_id: Some(import_id.to_string()),
+                source_system: completed.map(|download| download.client_type.clone()),
+                source_ref: completed.map(|download| download.download_client_item_id.clone()),
+                source_title: release_evidence.release_title(
+                    files
+                        .first()
+                        .map(|mapping| Path::new(mapping.file_path.as_str())),
+                ),
+                source_path: (files.len() == 1).then(|| files[0].file_path.clone()),
+                quality: None,
+                episode_ids: recorded_episode_ids,
                 profile_slot: release_evidence.profile_slot().clone(),
             }),
         ))

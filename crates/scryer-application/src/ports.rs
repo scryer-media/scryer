@@ -1462,9 +1462,13 @@ pub struct EpisodeRenumber {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EpisodeOrderSwitch {
     pub renumbered: Vec<EpisodeRenumber>,
-    /// Rows the new order has no place for. One with a file linked keeps the
-    /// row, without numbers; the others are removed.
-    pub unplaced_episode_ids: Vec<String>,
+    /// Rows whose episode the new order replaces, or that only the order left
+    /// behind holds. One with a file linked keeps the row, without numbers;
+    /// the others are removed.
+    pub retired_episode_ids: Vec<String>,
+    /// Rows whose number the new order gives to another episode. They lose
+    /// the number and are kept, with or without a file.
+    pub displaced_episode_ids: Vec<String>,
     /// The order the rows follow afterwards; `None` is the official one.
     pub follows: Option<scryer_domain::NumberingBridgeSource>,
 }
@@ -13425,6 +13429,13 @@ pub trait MediaFileRepository: Send + Sync {
     /// once, in no particular order.
     async fn list_episode_ids_with_files_for_title(&self, title_id: &str)
     -> AppResult<Vec<String>>;
+
+    /// The episodes of `title_id` that any stored file is linked to, one
+    /// waiting in the recycle bin included, each once. The default answers
+    /// for live files only.
+    async fn list_linked_episode_ids_for_title(&self, title_id: &str) -> AppResult<Vec<String>> {
+        self.list_episode_ids_with_files_for_title(title_id).await
+    }
 
     /// The files of `title_id` that may hold a film: with
     /// `Some(series_movie_link_id)`, the files mapped to that series movie;
