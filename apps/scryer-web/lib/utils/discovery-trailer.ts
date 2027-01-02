@@ -13,6 +13,13 @@ export type TitleTrailer = {
   official: boolean | null;
 };
 
+/**
+ * What the player's frame may do: run its own scripts under its own origin,
+ * which every site's player needs to load and play. It may not take the page
+ * elsewhere, open windows, submit forms or start downloads.
+ */
+export const TRAILER_PLAYER_SANDBOX = "allow-scripts allow-same-origin";
+
 /** The key shape each site gives its videos; a key of another shape is not one. */
 const YOUTUBE_KEY = /^[A-Za-z0-9_-]{6,20}$/;
 const VIMEO_KEY = /^[0-9]{1,15}$/;
