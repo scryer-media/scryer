@@ -5507,12 +5507,13 @@ export const lifecycleCandidatesQuery = `query LifecycleCandidates($ruleSetId: I
   }
 }`;
 
-/// What enabling a destructive rule asks the operator to acknowledge: the same
-/// candidates as the table, reduced to the fields the confirmation lists.
-export const lifecycleArmingCandidatesQuery = `query LifecycleArmingCandidates($ruleSetId: ID, $limit: Int) {
-  lifecycleCandidates(ruleSetId: $ruleSetId, limit: $limit) {
+/// What enabling a destructive rule asks the operator to acknowledge: the
+/// count of its live candidates, and a page of them reduced to the fields the
+/// confirmation lists.
+export const lifecycleArmingCandidatesQuery = `query LifecycleArmingCandidates($ruleSetId: ID, $states: [LifecycleCandidateState!], $limit: Int, $offset: Int) {
+  lifecycleCandidateCount(ruleSetId: $ruleSetId, states: $states)
+  lifecycleCandidates(ruleSetId: $ruleSetId, states: $states, limit: $limit, offset: $offset) {
     id
-    state
     subjectKind
     subjectLabel
     titleName

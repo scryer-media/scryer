@@ -576,12 +576,6 @@ export const LIFECYCLE_NON_TERMINAL_CANDIDATE_STATES = [
   "BLOCKED",
 ] as const satisfies readonly LifecycleCandidateState[];
 
-export function isNonTerminalCandidateState(state: string): boolean {
-  return (
-    LIFECYCLE_NON_TERMINAL_CANDIDATE_STATES as readonly string[]
-  ).includes(state);
-}
-
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
